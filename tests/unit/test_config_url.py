@@ -126,3 +126,73 @@ def test_config_tracks_environment_and_file_sources(monkeypatch, tmp_path):
 
     with pytest.raises(RemovedError, match="CRUCIBLE_CURRENT_PROJECT"):
         config.current_project
+
+
+def _signed_in_to(url, monkeypatch):
+    import time
+    from crucible.auth import oauth
+    from crucible.auth.session import save_sign_in
+    from crucible.auth.store import FileStore
+    from crucible.auth.tokens import TokenSet
+
+    revoked = []
+    monkeypatch.setattr(oauth, 'revoke', revoked.append)
+    save_sign_in(TokenSet(api_url=url, access_token='t', refresh_token='r',
+                          expires_at=time.time() + 3600), FileStore())
+    return revoked
+
+
+@pytest.mark.parametrize('change, source', [
+    (lambda c: c.cmd_set(SimpleNamespace(key='api_key', value='new-key', json=False)), 'config file'),
+    (lambda c: c.cmd_unset(SimpleNamespace(key='api_key', json=False)), None),
+])
+def test_changing_the_api_key_ends_the_sign_in_it_would_be_hidden_by(monkeypatch, change, source):
+    from crucible.auth.store import signed_in
+    from crucible.cli import config as config_cli
+    from crucible.config import get_client
+    from crucible.errors import NotSignedInError
+
+    url = 'https://a.test/api/v4'
+    config_cli.cmd_set(SimpleNamespace(key='api_url', value=url, json=False))
+    config_cli.cmd_set(SimpleNamespace(key='api_key', value='old-key', json=False))
+    revoked = _signed_in_to(url, monkeypatch)
+
+    change(config_cli)
+
+    assert signed_in(url) is None and len(revoked) == 1
+    if source:
+        assert get_client().credential_source == source
+    else:
+        with pytest.raises(NotSignedInError):
+            get_client()
+
+
+def test_another_api_url_keeps_its_sign_in_and_warns_about_the_key(monkeypatch, capsys):
+    from crucible.auth.store import signed_in
+    from crucible.cli import config as config_cli
+
+    url = 'https://a.test/api/v4'
+    config_cli.cmd_set(SimpleNamespace(key='api_url', value=url, json=False))
+    config_cli.cmd_set(SimpleNamespace(key='api_key', value='a-key', json=False))
+    _signed_in_to(url, monkeypatch)
+    monkeypatch.setattr('crucible.auth.session.carry_sign_in', lambda old, new: False)
+
+    config_cli.cmd_set(SimpleNamespace(key='api_url', value='https://b.test/api/v4', json=False))
+
+    assert signed_in(url) is not None
+    assert 'will be sent to https://b.test/api/v4' in capsys.readouterr().err
+
+
+def test_shell_drops_its_client_when_a_config_change_leaves_no_credential(monkeypatch):
+    from crucible.cli import shell
+    from crucible.errors import NotSignedInError
+
+    instance = shell.CrucibleShell.__new__(shell.CrucibleShell)
+    instance.client = object()
+
+    def rebind(keep_privilege_mode=True):
+        raise NotSignedInError('no credential')
+    monkeypatch.setattr(instance, 'rebind_client', rebind)
+
+    assert instance._rebind_or_sign_out() is False
+    assert instance.client is None

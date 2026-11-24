@@ -20,6 +20,12 @@ Stores, settings, and restoring deleted files need Crucible API 4.1.0.
 
 - `older_routes` on API key records, which the API no longer sends.
 
+### Fixed
+
+- Changing or removing `api_key` with `config set`, `unset`, `edit`, or `init` ends the sign-in to the configured API, which would otherwise keep being used instead of the key.
+- Changing `api_url` warns that a configured API key will be sent to the new address, and `config edit` moves a sign-in along with an API that moved, like `config set`.
+- The shell no longer keeps using a removed credential after a config change or `logout`; it returns to the signed-out prompt.
+
 ## 4.0.1
 
 Sign-in by pasted code needs Crucible API 4.0.1.

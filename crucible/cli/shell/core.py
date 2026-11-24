@@ -643,20 +643,13 @@ class CrucibleShell:
                 self.completer._projects = new_projects
                 self.completer._project_search_cache.clear()
 
-        if len(words) >= 2 and words[0] == 'config' and words[1] in ('set', 'unset', 'edit'):
-            try:
-                self.rebind_client(keep_privilege_mode=False)
-            except Exception:
-                pass
-            self.refresh()
+        if len(words) >= 2 and words[0] == 'config' and words[1] in ('set', 'unset', 'edit', 'init'):
+            if self._rebind_or_sign_out(keep_privilege_mode=False):
+                self.refresh()
 
         if words and words[0] in ('login', 'logout'):
-            try:
-                self.rebind_client()
-            except ValueError as exc:
-                print(exc)
-                return True
-            self.refresh()
+            if self._rebind_or_sign_out():
+                self.refresh()
 
         return True
 
@@ -726,7 +719,34 @@ class CrucibleShell:
                 break
             _report_duration(line, time.monotonic() - started)
             print()
+            if self.client is None:
+                info = self._signed_out_prompt(history)
+                if info is None:
+                    break
+                self._init_state(info)
+                self.rebind_client(keep_privilege_mode=False)
+                self.refresh()
 
+
+    def _rebind_or_sign_out(self, keep_privilege_mode=True):
+        """Adopt the client for changed settings or credentials.
+
+        False when no credential resolves any more: the shell then drops the
+        old client, so it stops acting with a credential that was removed,
+        and returns to the signed-out prompt.
+        """
+        from crucible.config import config as _cfg
+        from crucible.errors import NotSignedInError
+        try:
+            self.rebind_client(keep_privilege_mode)
+        except NotSignedInError:
+            self.client = None
+            self._signed_out_reason = f"Not signed in to {_cfg.api_url}."
+            return False
+        except ValueError as exc:
+            print(exc)
+            return False
+        return True
 
     def _signed_out_prompt(self, history):
         """Offer sign-in and configuration until a credential works.

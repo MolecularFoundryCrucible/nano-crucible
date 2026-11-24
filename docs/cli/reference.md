@@ -354,6 +354,8 @@ The deletion-request workflow is separate from direct permanent deletion. Review
 
 Configuration values can come from environment variables, the platform-specific config file, or defaults. Avoid displaying `api_key` in shared terminals or logs.
 
+A sign-in from `crucible login` takes precedence over an `api_key` in the config file, so changing or removing `api_key` with `config set`, `unset`, `edit`, or `init` ends the sign-in to the configured API. Sign-ins are kept per API URL: pointing `api_url` at another API leaves the old sign-in for when you switch back, and moves it along when the API itself moved to the new address. A configured `api_key` is sent to whatever `api_url` names, so the command warns when you change the URL but keep the key. In the shell, a change that leaves no working credential returns to the signed-out prompt.
+
 `dataset delete`, `file delete`, and `cache clear` prompt before removing data. Use `--yes` only when the operation has already been explicitly approved, such as in a controlled noninteractive workflow.
 
 ## General utility commands
