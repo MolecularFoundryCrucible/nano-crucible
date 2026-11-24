@@ -14,7 +14,7 @@ from crucible.resources.users import UserOperations
 USER_MFID = '0tkvpezyz1zzf00076nahf85j4'
 KEY = {'id': 12, 'name': 'laptop', 'last4': 'a1b2', 'status': 'active',
        'created_at': '2026-11-01T10:00:00Z', 'last_used_at': None,
-       'expires_at': '2027-11-01T10:00:00Z', 'revoked_at': None, 'older_routes': False}
+       'expires_at': '2027-11-01T10:00:00Z', 'revoked_at': None}
 
 
 def make_account(response=None):

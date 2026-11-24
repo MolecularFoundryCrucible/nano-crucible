@@ -348,7 +348,6 @@ class ApiKeyInfo(BaseModel):
     last_used_at: Optional[str] = None
     expires_at: Optional[str] = None
     revoked_at: Optional[str] = None
-    older_routes: Optional[bool] = None
 
     model_config = ConfigDict(from_attributes=True, extra='allow')
 
