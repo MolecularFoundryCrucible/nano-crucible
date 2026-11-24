@@ -992,6 +992,8 @@ class CrucibleCompleter(Completer):
                 '-p': 'samples', '--parent': 'samples',
                 '-c': 'samples', '--child': 'samples',
             },
+            **{('file', name): {'-d': 'datasets', '--dataset': 'datasets'}
+               for name in ('deleted', 'restore', 'purge')},
         }.get((resource, subcommand), {})
         if subcommand in ('list', 'facets'):
             _ENTITY_FLAGS = {**_ENTITY_FLAGS,

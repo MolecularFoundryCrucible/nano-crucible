@@ -472,6 +472,21 @@ class Store(BaseModel):
     model_config = ConfigDict(from_attributes=True, extra='allow')
 
 
+class DeletedFile(BaseModel):
+    '''A deleted file whose content is kept and can be restored until restorable_until.'''
+
+    file_mfid: str
+    dataset_mfid: Optional[str] = None
+    filename: Optional[str] = None
+    size: Optional[int] = None
+    sha256_hash: Optional[str] = None
+    store_id: Optional[str] = None
+    deleted_at: Optional[str] = None
+    restorable_until: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True, extra='allow')
+
+
 class Pipeline(BaseModel):
     '''A postprocessing pipeline that can run on a dataset.'''
 

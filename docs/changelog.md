@@ -2,16 +2,18 @@
 
 ## Unreleased
 
-Stores and settings need Crucible API 4.1.0.
+Stores, settings, and restoring deleted files need Crucible API 4.1.0.
 
 ### Added
 
 - Several stores per server: `client.storage.stores()` and `crucible stores` list them, `store_id=` on `datasets.add_file()` and `files.replace()` (`client.upload_store`, `--store` on `dataset create`, `dataset add-file`, and `file replace`) chooses one, and file records report `store_id`.
 - Project and instrument settings: `get_settings()` and `update_settings()` on `client.projects` and `client.instruments`, and `project settings` and `instrument settings` with `--set`, `--unset`, and `--store` for `default_store_id`.
+- Restoring deleted files: `files.list_deleted()`, `files.restore()`, and `files.purge()`, and `file deleted`, `file restore`, and `file purge`.
 
 ### Changed
 
 - Locally generated MFIDs use `mfid` 2.0 (final RFC 9562 UUIDv7), like the API.
+- `file delete` no longer says a deletion cannot be undone: the server keeps the content for a grace period.
 - A file whose store is not configured on the server is explained in `file get`, CLI errors, and dataset downloads.
 
 ### Removed

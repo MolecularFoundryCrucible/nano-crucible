@@ -193,12 +193,82 @@ class FileOperations(BaseResource):
 
     @_deprecated_parameter('file_id', 'file_mfid')
     def delete(self, file_mfid: str) -> None:
-        """Delete a file record by its MFID.
+        """Delete a file by its MFID.
+
+        A stored file's content is kept for the server's grace period, during
+        which a dataset admin can bring the file back with restore(); see
+        list_deleted().
 
         Args:
             file_mfid: File MFID (AssociatedFile mfid)
+
+        Raises:
+            HTTPError 409: ``replace_in_progress`` while a replacement of the
+                file is uploading; its ``upload_id`` is in the error detail.
         """
         self._request('delete', f'/files/{file_mfid}')
+
+    def list_deleted(self, dataset_mfid: str, limit: int = DEFAULT_LIMIT,
+                     offset: int = 0, cursor: Optional[str] = None) -> List[Dict]:
+        """List a dataset's deleted files that can still be restored, newest first.
+
+        Requires admin on the dataset.
+
+        Args:
+            dataset_mfid: Dataset MFID.
+            limit: Maximum number of results; None for all.
+            offset: Starting position in the full result set.
+            cursor: Continuation token from a previous result's next_cursor.
+
+        Returns:
+            List[Dict]: DeletedFile records (file_mfid, filename, size,
+                sha256_hash, store_id, deleted_at, restorable_until).
+        """
+        from ..models import DeletedFile
+        raw = self._paginate(f'/datasets/{dataset_mfid}/deleted_files', {}, limit=limit,
+                             offset=offset, cursor=cursor)
+        return ListResult.like(raw, [DeletedFile.model_validate(f).model_dump() for f in raw])
+
+    def restore(self, file_mfid: str, dataset_mfid: str) -> Dict:
+        """Restore a deleted file with its MFID, filename, content and ingestion requests.
+
+        Works until the file's restorable_until (see list_deleted()). Requires
+        admin on the dataset.
+
+        Args:
+            file_mfid: MFID of the deleted file.
+            dataset_mfid: MFID of the dataset it was deleted from.
+
+        Returns:
+            Dict: The restored file record.
+
+        Raises:
+            HTTPError 404: ``not_in_trash`` when no deleted file with this MFID
+                is kept for the dataset.
+            HTTPError 409: ``filename_exists`` when another file now has its
+                filename, ``version_expired`` once the grace period has ended,
+                or another reason in the error code.
+            HTTPError 503: ``store_unavailable`` when the file's store is not
+                configured on the server.
+        """
+        return self._parse(self._request(
+            'post', f'/datasets/{dataset_mfid}/deleted_files/{file_mfid}/restore'))
+
+    def purge(self, file_mfid: str, dataset_mfid: str) -> None:
+        """End a deleted file's grace period now, so it can no longer be restored.
+
+        The server's next storage cleanup removes its content. Requires admin
+        on the dataset.
+
+        Args:
+            file_mfid: MFID of the deleted file.
+            dataset_mfid: MFID of the dataset it was deleted from.
+
+        Raises:
+            HTTPError 404: ``not_in_trash`` when no deleted file with this MFID
+                is kept for the dataset.
+        """
+        self._request('delete', f'/datasets/{dataset_mfid}/deleted_files/{file_mfid}')
 
 
     @_deprecated_parameter('file_id', 'file_mfid')

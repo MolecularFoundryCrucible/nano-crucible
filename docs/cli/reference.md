@@ -243,7 +243,10 @@ File commands operate on individual file MFIDs. Dataset-scoped file operations r
 | `file ingestion ID` | Show ingestion requests for a file |
 | `file request-ingestion ID` | Request or repeat ingestion for a cataloged file |
 | `file replace FILE_MFID -i PATH [--ingestor CLASS] [--no-ingest] [--wait] [--store STORE_ID] [-y]` | Replace a file's content, keeping its MFID and filename; asks for confirmation unless `--yes` |
-| `file delete ID [--yes]` | Permanently delete a file after confirmation |
+| `file delete ID [--yes]` | Delete a file after confirmation; its content is kept for the server's grace period |
+| `file deleted --dataset DATASET_MFID` | List a dataset's deleted files that can still be restored (dataset admin) |
+| `file restore FILE_MFID --dataset DATASET_MFID` | Restore a deleted file with its MFID, filename, and content (dataset admin) |
+| `file purge FILE_MFID --dataset DATASET_MFID [--yes]` | End a deleted file's grace period so it can no longer be restored (dataset admin) |
 
 ## Ingestion commands
 
