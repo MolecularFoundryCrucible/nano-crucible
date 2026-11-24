@@ -63,6 +63,8 @@ def register_subcommand(subparsers):
     register_access_commands(
         instrument_subparsers, 'instruments', id_metavar='INSTRUMENT',
         grants_moved_to="'crucible instrument add-user', 'update-user-role', or 'remove-user'")
+    from ._settings import register_settings_command
+    register_settings_command(instrument_subparsers, 'instruments', 'instrument', 'INSTRUMENT')
 
 
 def _register_member_commands(subparsers):

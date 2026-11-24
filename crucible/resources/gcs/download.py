@@ -65,6 +65,10 @@ def download_dataset_files(client, dsid: str, output_dir: str,
             if backend != 'gcs':
                 logger.info(f"Skipping '{name}': stored on '{backend}', not GCS - "
                            f"see storage_path/access_note ({f.get('storage_path') or 'not set'})")
+            elif f.get('store_id'):
+                logger.warning(f"Skipping '{name}': the server gave no download link; its store "
+                               f"'{f['store_id']}' may not be configured on the server, or its "
+                               "stored location is not valid.")
             elif f.get('storage_path'):
                 logger.warning(f"Skipping '{name}': the server gave no download link, "
                                "so its stored location is probably not valid.")

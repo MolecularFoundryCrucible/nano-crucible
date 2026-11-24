@@ -189,8 +189,10 @@ class _Upload:
 
     def __init__(self, client, dsid: str, file_path: str, filename: str,
                  workers: int, progress: Optional[Progress], replace: bool = False,
-                 target: Optional[Tuple[str, str]] = None, current: Optional[Dict] = None):
+                 target: Optional[Tuple[str, str]] = None, current: Optional[Dict] = None,
+                 store_id: Optional[str] = None):
         self.client = client
+        self.store_id = store_id
         self.current = current
         self.replace = replace
         self.target = target
@@ -254,6 +256,8 @@ class _Upload:
         else:
             path = f'{self.base}/initiate'
             body = {'filename': self.filename, 'size': self.size, 'sha256_hash': sha256_hash}
+        if self.store_id:
+            body['store_id'] = self.store_id
         try:
             return _api(self.client, 'post', path, json=body, headers=headers)
         except requests.HTTPError as error:
@@ -378,7 +382,8 @@ class _Upload:
 def upload_file_signed_multipart(client, dsid: str, file_path: str,
                                  max_workers: Optional[int] = None,
                                  progress: Optional[Progress] = None,
-                                 replace: bool = False) -> Tuple[Dict, bool]:
+                                 replace: bool = False,
+                                 store_id: Optional[str] = None) -> Tuple[Dict, bool]:
     """Upload a file through the signed multipart flow.
 
     Args:
@@ -389,6 +394,9 @@ def upload_file_signed_multipart(client, dsid: str, file_path: str,
         progress:    Called as progress(filename, bytes_done, total) as parts upload.
         replace:     When the dataset already has this filename with other
                      content, replace that file's content instead of failing.
+        store_id:    Store to upload to (see client.storage.stores()); None lets
+                     the server choose the project's, the instrument's, or its
+                     own default store.
 
     Returns:
         Tuple[Dict, bool]: (AssociatedFileRead, was_existing).
@@ -399,14 +407,16 @@ def upload_file_signed_multipart(client, dsid: str, file_path: str,
             and replace is False.
     """
     upload = _Upload(client, dsid, file_path, os.path.basename(file_path),
-                     max_workers or PART_WORKERS, progress, replace=replace)
+                     max_workers or PART_WORKERS, progress, replace=replace,
+                     store_id=store_id)
     return upload.run()
 
 
 def replace_file_signed_multipart(client, file_mfid: str, file_path: str,
                                   etag: Optional[str] = None,
                                   max_workers: Optional[int] = None,
-                                  progress: Optional[Progress] = None) -> Tuple[Dict, bool]:
+                                  progress: Optional[Progress] = None,
+                                  store_id: Optional[str] = None) -> Tuple[Dict, bool]:
     """Replace an existing file's content, keeping its MFID and filename.
 
     Args:
@@ -417,6 +427,8 @@ def replace_file_signed_multipart(client, file_mfid: str, file_path: str,
                      file changed since. None replaces whatever is current.
         max_workers: Parts uploaded in parallel (default 8).
         progress:    Called as progress(filename, bytes_done, total) as parts upload.
+        store_id:    Store to upload the new content to; None keeps the file's
+                     current store.
 
     Returns:
         Tuple[Dict, bool]: (the updated AssociatedFileRead, unchanged), where
@@ -429,5 +441,5 @@ def replace_file_signed_multipart(client, file_mfid: str, file_path: str,
     upload = _Upload(client, record['dataset_mfid'], file_path,
                      record.get('filename') or os.path.basename(file_path),
                      max_workers or PART_WORKERS, progress, replace=True,
-                     target=(file_mfid, etag or '*'), current=record)
+                     target=(file_mfid, etag or '*'), current=record, store_id=store_id)
     return upload.run()

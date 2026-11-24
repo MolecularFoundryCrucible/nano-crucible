@@ -73,6 +73,9 @@ def http_error(status, detail):
     (422, 'storage_path is assigned by the upload API for GCS files', 'set by the upload'),
     (422, 'size and sha256_hash are determined by the stored object for GCS files',
      'set by the upload'),
+    (503, {'code': 'store_unavailable', 'store_id': 'old', 'message': 'The store old ...'},
+     'configures its store'),
+    (409, {'code': 'replace_in_progress', 'upload_id': 'u1', 'message': '...'}, 'replacing this file'),
 ])
 def test_storage_errors_carry_a_hint(status, detail, fragment):
     assert fragment in helpers.format_cli_error('x', http_error(status, detail))['hint']

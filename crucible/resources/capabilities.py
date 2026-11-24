@@ -90,6 +90,65 @@ class AccessControlMixin:
         """Removed in 4.0.0: use set_private() instead."""
 
 
+class SettingsMixin:
+    """Settings for resources that have them (projects and instruments).
+
+    Settings are a small JSON document per record; today it holds
+    ``default_store_id``, the store uploads to the record's datasets use
+    when the upload names none. The settings routes accept the same
+    references (MFID or human-readable ID) as the resource's other routes.
+    """
+
+    _request: Callable[..., Any]
+    _settings_collection: str
+
+    def _settings_request(self, method: str, resource_ref: str, **kwargs) -> Dict:
+        headers: Dict = {}
+        raw = self._request(method, f'/{self._settings_collection}/{resource_ref}/settings',
+                            response_headers=headers, **kwargs)
+        return {**raw, 'etag': headers.get('ETag')}
+
+    def get_settings(self, resource_ref: str) -> Dict:
+        """Read a record's settings. Members can read them.
+
+        Args:
+            resource_ref: MFID or human-readable ID of the record.
+
+        Returns:
+            Dict: {'settings': {...}, 'revision': int, 'updated_at': str or
+                None, 'schema_version': int, 'etag': str}. A record that never
+                had settings has revision 0 and empty settings.
+        """
+        return self._settings_request('get', resource_ref)
+
+    def update_settings(self, resource_ref: str, etag: Optional[str] = None,
+                        **changes: Any) -> Dict:
+        """Change some of a record's settings. Requires admin on the record.
+
+        The changes are merged into the current settings (JSON Merge
+        Patch): keys not named are kept, and a value of None removes a key.
+
+        Args:
+            resource_ref: MFID or human-readable ID of the record.
+            etag: The ``etag`` from get_settings(); the change is then refused
+                with 412 ``etag_mismatch`` if the settings changed since.
+                None applies the change to whatever is current.
+            **changes: Settings to set, e.g. default_store_id='nersc', or
+                default_store_id=None to remove it.
+
+        Returns:
+            Dict: The updated settings, as get_settings() returns them.
+
+        Raises:
+            ValueError: No changes were given.
+            HTTPError 422: An unknown key or value, such as ``unknown_store``.
+        """
+        if not changes:
+            raise ValueError("Give at least one setting to change.")
+        headers = {'If-Match': etag} if etag else None
+        return self._settings_request('patch', resource_ref, json=changes, headers=headers)
+
+
 class OwnershipMixin:
     """Ownership-transfer operations for resources with an exclusive owner."""
 

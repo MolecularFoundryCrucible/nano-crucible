@@ -228,7 +228,8 @@ class FileOperations(BaseResource):
                 wait_for_ingestion_response: bool = False,
                 skip_ingestion: bool = False,
                 max_workers: Optional[int] = None,
-                progress: Optional[Callable[[str, int, int], None]] = None) -> Dict:
+                progress: Optional[Callable[[str, int, int], None]] = None,
+                store_id: Optional[str] = None) -> Dict:
         """Replace a GCS file's content, keeping its MFID, filename, and metadata.
 
         The new content uploads through the signed multipart flow and the
@@ -250,6 +251,8 @@ class FileOperations(BaseResource):
             max_workers: Parts uploaded in parallel (default 8).
             progress: Called as progress(filename, bytes_done, total); defaults
                 to client.upload_progress.
+            store_id: Store to upload the new content to (see
+                client.storage.stores()); None keeps the file's current store.
 
         Returns:
             Dict: {'associated_file': the updated record, 'ingestion_request':
@@ -260,7 +263,8 @@ class FileOperations(BaseResource):
 
         record, unchanged = replace_file_signed_multipart(
             self._client, file_mfid, file_path, etag=etag, max_workers=max_workers,
-            progress=progress or getattr(self._client, 'upload_progress', None))
+            progress=progress or getattr(self._client, 'upload_progress', None),
+            store_id=store_id)
         record = self._parse(record)
         if unchanged:
             logger.info(f"{record.get('filename')} already holds this content, nothing replaced")
@@ -286,6 +290,8 @@ class FileOperations(BaseResource):
 
         Raises:
             HTTPError 404: File has not been ingested yet.
+            HTTPError 503: ``store_unavailable`` when the file's store is not
+                configured on the server (``store_id`` in the error detail).
         """
         params = {'disposition': disposition} if disposition else None
         result = self._request('get', f'/files/{file_mfid}/download_link', params=params)

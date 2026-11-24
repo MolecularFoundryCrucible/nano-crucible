@@ -65,6 +65,8 @@ def register_subcommand(subparsers):
     _register_list_join_requests(project_subparsers)
     from ._access import register_access_commands
     register_access_commands(project_subparsers, 'projects', id_metavar='PROJECT_ID')
+    from ._settings import register_settings_command
+    register_settings_command(project_subparsers, 'projects', 'project', 'PROJECT_ID')
 
 
 def _register_list(subparsers):

@@ -10,7 +10,7 @@ import logging
 from typing import TYPE_CHECKING, Any, Optional, List, Dict, Sequence, Union
 from .base import BaseResource, ListResult
 from ..utils.deprecation import _deprecated_parameter, _deprecated, _removed
-from .capabilities import AccessControlMixin, OwnershipMixin
+from .capabilities import AccessControlMixin, OwnershipMixin, SettingsMixin
 from ..constants import DEFAULT_LIMIT
 from ..utils.identifiers import (
     IdentifierNotFoundError,
@@ -39,11 +39,13 @@ INSTRUMENT_LIST_FILTERS = frozenset({
 INSTRUMENT_MEMBER_ROLES = ('viewer', 'editor', 'admin')
 
 
-class InstrumentOperations(OwnershipMixin, AccessControlMixin, BaseResource):
+class InstrumentOperations(SettingsMixin, OwnershipMixin, AccessControlMixin, BaseResource):
     """Instrument-related API operations.
 
     Access via: client.instruments.get(), client.instruments.list(), etc.
     """
+
+    _settings_collection = 'instruments'
 
     @staticmethod
     def _parse(raw: Dict) -> Dict:

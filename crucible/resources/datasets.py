@@ -757,7 +757,8 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
                  skip_ingestion: bool = False,
                  upload_protocol: Optional[str] = None,
                  progress: Optional[Callable[[str, int, int], None]] = None,
-                 replace: bool = False) -> Dict:
+                 replace: bool = False,
+                 store_id: Optional[str] = None) -> Dict:
 
         """Upload a file to a dataset and request ingestion.
 
@@ -784,6 +785,11 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
                 content, replace that file's content (same MFID and filename)
                 instead of raising FileExistsWithDifferentContent. Also implied
                 by client.replace_existing.
+            store_id: Store to upload to (see client.storage.stores()). Defaults
+                to client.upload_store; when both are None the server uses the
+                project's default store, then the instrument's, then its own.
+                With replace, a replaced file's new content goes to this store
+                too; without a store it stays in the file's current one.
 
         Returns:
             Dict: {'associated_file': AssociatedFileRead, 'ingestion_request': IngestionRequest}
@@ -803,7 +809,8 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
                                                     file_path,
                                                     max_workers=max_workers,
                                                     progress=progress,
-                                                    replace=replace)
+                                                    replace=replace,
+                                                    store_id=store_id)
         file_record = self._client.files._parse(file_record)
 
         stored_filename = file_record.get('filename', filename)

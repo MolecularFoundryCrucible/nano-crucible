@@ -164,6 +164,8 @@ def _execute_get(args):
         _p("Name",    _bare_name(f))
         _p("Size",    term.fmt_size(f.get('size')))
         _p("SHA256",  f.get('sha256_hash'))
+        if f.get('store_id'):
+            _p("Store", f['store_id'])
 
         backend = f.get('storage_backend') or 'gcs'
         if backend != 'gcs':
@@ -176,8 +178,10 @@ def _execute_get(args):
             try:
                 url = client.files.get_download_link(args.file_id)
                 _p("Download", term.navigation_link(_bare_name(f), url))
-            except Exception:
-                _p("Download", term.dim("unavailable"))
+            except Exception as e:
+                reason = ("its store is not configured on this server"
+                          if getattr(e, 'code', None) == 'store_unavailable' else None)
+                _p("Download", term.dim(f"unavailable ({reason})" if reason else "unavailable"))
         else:
             _p("Status", term.yellow("Pending ingestion"))
 
@@ -260,6 +264,9 @@ Examples:
                         help='Replace without requesting ingestion')
     parser.add_argument('--wait', action='store_true',
                         help='Wait for ingestion to complete before returning')
+    parser.add_argument('--store', metavar='STORE_ID', default=None,
+                        help="Store to upload the new content to (see \"crucible stores\"); "
+                             "by default the file's current store")
     parser.add_argument('-y', '--yes', action='store_true', default=False,
                         help='Skip the confirmation prompt')
     from .helpers import complete_ingestors
@@ -298,7 +305,7 @@ def _execute_replace(args):
             result = client.files.replace(
                 args.file_id, str(path), etag=record.get('etag'),
                 ingestion_class=args.ingestor, wait_for_ingestion_response=args.wait,
-                skip_ingestion=args.no_ingest)
+                skip_ingestion=args.no_ingest, store_id=args.store)
         updated = result['associated_file']
         term.success(f"Replaced {updated.get('filename') or name}", args)
         _p = term.field_printer(10)

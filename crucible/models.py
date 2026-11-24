@@ -290,6 +290,7 @@ class AssociatedFile(BaseModel):
     access_note: Optional[str] = None
     size: Optional[int] = None
     sha256_hash: Optional[str] = None
+    store_id: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True, extra='allow')
 
@@ -458,6 +459,17 @@ class JoinRequest(BaseModel):
     group_name: Optional[str] = None      # server alias of project.project_id, deprecated by the API
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True, extra='allow')
+
+
+class Store(BaseModel):
+    '''A store the server can keep uploaded files in.'''
+
+    id: str
+    display_name: Optional[str] = None
+    description: Optional[str] = None
+    default: bool = False
+
+    model_config = ConfigDict(from_attributes=True, extra='allow')
 
 
 class Pipeline(BaseModel):
