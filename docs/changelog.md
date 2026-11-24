@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Locally generated MFIDs use `mfid` 2.0 (final RFC 9562 UUIDv7), like the API.
+
 ## 4.0.1
 
 Sign-in by pasted code needs Crucible API 4.0.1.
