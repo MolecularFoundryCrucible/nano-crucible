@@ -488,7 +488,7 @@ def test_settings_carry_the_etag_and_merge_changes():
     operations = make_ops()
 
     def request(method, path, response_headers=None, **kwargs):
-        response_headers['ETag'] = '"s2"'
+        response_headers['etag'] = '"s2"'
         return {'schema_version': 1, 'revision': 2, 'settings': {'default_store_id': 'nersc'}}
     operations._request = MagicMock(side_effect=request)
 

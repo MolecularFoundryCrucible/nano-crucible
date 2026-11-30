@@ -103,7 +103,8 @@ class SettingsMixin:
     _settings_collection: str
 
     def _settings_request(self, method: str, resource_ref: str, **kwargs) -> Dict:
-        headers: Dict = {}
+        from requests.structures import CaseInsensitiveDict
+        headers: CaseInsensitiveDict = CaseInsensitiveDict()
         raw = self._request(method, f'/{self._settings_collection}/{resource_ref}/settings',
                             response_headers=headers, **kwargs)
         return {**raw, 'etag': headers.get('ETag')}
@@ -116,8 +117,11 @@ class SettingsMixin:
 
         Returns:
             Dict: {'settings': {...}, 'revision': int, 'updated_at': str or
-                None, 'schema_version': int, 'etag': str}. A record that never
-                had settings has revision 0 and empty settings.
+                None, 'schema_version': int, 'warnings': [...], 'etag': str}.
+                A record that never had settings has revision 0 and empty
+                settings. warnings lists settings the server cannot honour, such
+                as a default_store_id no longer configured
+                (``default_store_unavailable``).
         """
         return self._settings_request('get', resource_ref)
 

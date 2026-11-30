@@ -339,7 +339,9 @@ class CrucibleClient:
             log_body: Whether the response body may be written to the debug
                 log. Set False when it carries credentials such as signed URLs.
             response_headers: A dict filled with the successful response's
-                headers, for callers that need one such as an ETag.
+                headers, for callers that need one such as an ETag. Pass a
+                requests CaseInsensitiveDict: servers and proxies may send
+                header names in any case.
             **kwargs: Additional arguments to pass to requests, including a
                 timeout that replaces the configured one.
 
