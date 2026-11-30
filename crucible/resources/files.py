@@ -248,8 +248,9 @@ class FileOperations(BaseResource):
             HTTPError 404: ``not_in_trash`` when no deleted file with this MFID
                 is kept for the dataset.
             HTTPError 409: ``filename_exists`` when another file now has its
-                filename, ``version_expired`` once the grace period has ended,
-                or another reason in the error code.
+                filename, ``version_expired`` once the grace period has ended
+                or the file was purged (until the next storage cleanup, after
+                which it is a 404), or another reason in the error code.
             HTTPError 503: ``store_unavailable`` when the file's store is not
                 configured on the server.
         """
@@ -259,8 +260,8 @@ class FileOperations(BaseResource):
     def purge(self, file_mfid: str, dataset_mfid: str) -> None:
         """End a deleted file's grace period now, so it can no longer be restored.
 
-        The server's next storage cleanup removes its content. Requires admin
-        on the dataset.
+        The server's next storage cleanup removes its content; until then,
+        purging it again succeeds. Requires admin on the dataset.
 
         Args:
             file_mfid: MFID of the deleted file.
@@ -268,7 +269,7 @@ class FileOperations(BaseResource):
 
         Raises:
             HTTPError 404: ``not_in_trash`` when no deleted file with this MFID
-                is kept for the dataset.
+                is kept for the dataset, including once cleanup has removed it.
         """
         self._request('delete', f'/datasets/{dataset_mfid}/deleted_files/{file_mfid}')
 
