@@ -16,20 +16,20 @@ logger = logging.getLogger(__name__)
 
 from . import term
 from .helpers import RemovedOptionAction, add_limit_arguments, count_label, print_more_hint, resolve_limit, sort_like, page_kwargs
-from ..utils.io import gcs_object_parts, storage_display_name
+from ..utils.io import gcs_object_parts, is_stored, storage_display_name
 
 
 def _build_file_display(af_list, link_map, dsid):
     """Build display entries for a dataset's files.
 
     Returns list of dicts with keys: mfid, name, size, url (None if not ingested),
-    ingested, backend ('gcs' unless the file is cataloged elsewhere).
+    ingested, backend (None for stored files, else the catalog location label).
     link_map is {mfid: signed_url} from get_download_links.
     """
     result = []
     for f in af_list:
         mfid         = f.get('mfid')
-        backend      = f.get('storage_backend') or 'gcs'
+        backend      = None if is_stored(f) else f.get('storage_backend')
         if gcs_object_parts(f) is not None:
             name     = storage_display_name(f, dsid)
             ingested = True
@@ -50,7 +50,7 @@ def _build_file_display(af_list, link_map, dsid):
 def _format_file_label(item):
     name = item['name']
     backend = item['backend']
-    if backend != 'gcs':
+    if backend is not None:
         return f"{name} {term.dim(f'({backend})')}"
     if item['ingested']:
         return term.navigation_link(name, item['url']) if item['url'] else name
@@ -648,12 +648,12 @@ Examples:
         help='Show what would be created without making API changes'
     )
 
-    # Catalog-only (non-GCS) files
+    # Catalog-only files
     parser.add_argument(
         '--no-upload',
         action='store_true',
         dest='no_upload',
-        help="Catalog the input file(s) by path instead of uploading them to GCS "
+        help="Catalog the input file(s) by path instead of uploading them "
              "(e.g. files on Globus/NERSC/a shared filesystem). Only supported for "
              "generic uploads (no -t/--type). Files must exist at the given path."
     )

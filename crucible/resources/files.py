@@ -93,18 +93,20 @@ class FileOperations(BaseResource):
             str: Path of the downloaded file
 
         Raises:
-            RuntimeError: If the file has not been ingested yet, or if it's not
-                stored on GCS (Crucible cannot fetch it directly in that case).
+            RuntimeError: If the file has not been ingested yet, or if it is only
+                cataloged (Crucible cannot fetch it directly in that case).
         """
         import tempfile
+        from ..utils.io import is_stored
 
         file_record = self.get(file_mfid)
 
-        backend = file_record.get('storage_backend') or 'gcs'
-        if backend != 'gcs':
+        if not is_stored(file_record):
+            backend = file_record.get('storage_backend') or 'unknown'
             note = f"\nNote: {file_record['access_note']}" if file_record.get('access_note') else ""
             raise RuntimeError(
-                f"File {file_mfid} is stored on '{backend}', not GCS - Crucible can't fetch it directly.\n"
+                f"File {file_mfid} is cataloged on '{backend}', not kept in a Crucible store - "
+                f"Crucible can't fetch it directly.\n"
                 f"Location: {file_record.get('storage_path') or '(not set)'}{note}"
             )
 
@@ -283,9 +285,9 @@ class FileOperations(BaseResource):
             Dict: Updated file record.
 
         Raises:
-            HTTPError 409: ``filename_immutable`` when renaming a non-GCS file
-                (its filename is its identity), ``storage_backend_class_change``
-                when moving a record between GCS and non-GCS storage, or
+            HTTPError 409: ``filename_immutable`` when renaming a catalog-only
+                file (its filename is its identity), ``storage_backend_class_change``
+                when changing a stored file's storage_backend, or
                 ``filename_exists`` when renaming onto a filename already in
                 the dataset.
         """
@@ -300,7 +302,7 @@ class FileOperations(BaseResource):
                 max_workers: Optional[int] = None,
                 progress: Optional[Callable[[str, int, int], None]] = None,
                 store_id: Optional[str] = None) -> Dict:
-        """Replace a GCS file's content, keeping its MFID, filename, and metadata.
+        """Replace a stored file's content, keeping its MFID, filename, and metadata.
 
         The new content uploads through the signed multipart flow and the
         record is repointed once it is verified; the file stays downloadable

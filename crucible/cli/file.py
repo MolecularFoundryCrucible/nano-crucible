@@ -12,7 +12,7 @@ import json
 import logging
 from . import term
 from .helpers import add_limit_arguments, count_label, print_more_hint, resolve_limit, page_kwargs
-from ..utils.io import storage_display_name
+from ..utils.io import is_stored, storage_display_name
 
 logger = logging.getLogger(__name__)
 
@@ -23,10 +23,9 @@ def _bare_name(file_record: dict) -> str:
 
 
 def _status_label(file_record: dict) -> str:
-    """Short colored status for a file record: ingested / pending / a non-gcs backend name."""
-    backend = file_record.get('storage_backend') or 'gcs'
-    if backend != 'gcs':
-        return backend
+    """Short colored status for a file record: ingested / pending / a catalog backend name."""
+    if not is_stored(file_record):
+        return file_record.get('storage_backend') or 'cataloged'
     return term.green('ingested') if file_record.get('storage_path') else term.yellow('pending')
 
 
@@ -170,9 +169,8 @@ def _execute_get(args):
         if f.get('store_id'):
             _p("Store", f['store_id'])
 
-        backend = f.get('storage_backend') or 'gcs'
-        if backend != 'gcs':
-            _p("Status",   f"Cataloged ({backend})")
+        if not is_stored(f):
+            _p("Status",   f"Cataloged ({f.get('storage_backend')})")
             _p("Location", f.get('storage_path') or term.dim("(not set)"))
             if f.get('access_note'):
                 _p("Access note", f['access_note'])

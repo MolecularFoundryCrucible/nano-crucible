@@ -330,7 +330,7 @@ result = client.datasets.create(
 
 On the command line, `crucible dataset create -i FILE ... --no-upload --backend NAME` does the same, and `--replace` updates files the dataset already has under the same name.
 
-Downloading and ingestion are GCS-only: `client.files.download()`/`client.datasets.download()` skip non-GCS files (logging why), and the server rejects ingestion requests for them. Check `storage_backend` before assuming a file is fetchable - `crucible file get MFID` and `crucible dataset list-files` both show the backend name for non-GCS files instead of an "ingested" status.
+Only stored files, those with a `store_id`, can be downloaded, replaced, or ingested: `client.files.download()`/`client.datasets.download()` skip catalog-only files (logging why), and the server rejects ingestion requests for them. A stored file's `storage_backend` is its store's type (`gcs` or `s3`); a catalog-only file's is the location label it was cataloged with, and cannot be a store type. `crucible file get MFID` and `crucible dataset list-files` show that label for catalog-only files instead of an "ingested" status.
 
 ## Scientific metadata
 

@@ -22,6 +22,8 @@ from typing import Callable, Dict, List, Optional, Set, Tuple, TypeGuard
 
 import requests
 
+from ...utils.io import is_stored
+
 logger = logging.getLogger(__name__)
 
 PART_SIZE = 64 * 1024 * 1024
@@ -435,9 +437,9 @@ def replace_file_signed_multipart(client, file_mfid: str, file_path: str,
         unchanged is True when the file already held this content.
     """
     record = client.files.get(file_mfid)
-    if (record.get('storage_backend') or 'gcs') != 'gcs':
-        raise ValueError("Only files stored on GCS can be replaced; edit cataloged "
-                         "files with client.files.update().")
+    if not is_stored(record):
+        raise ValueError("Only files kept in a Crucible store can be replaced; edit "
+                         "cataloged files with client.files.update().")
     upload = _Upload(client, record['dataset_mfid'], file_path,
                      record.get('filename') or os.path.basename(file_path),
                      max_workers or PART_WORKERS, progress, replace=True,

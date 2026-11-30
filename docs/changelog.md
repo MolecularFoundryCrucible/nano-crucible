@@ -13,6 +13,7 @@ Stores, settings, and restoring deleted files need Crucible API 4.1.0.
 ### Changed
 
 - Locally generated MFIDs use `mfid` 2.0 (final RFC 9562 UUIDv7), like the API.
+- A file counts as stored (downloadable, replaceable, ingestible) when it has a `store_id`, so files in S3-compatible stores, whose `storage_backend` is `s3`, work like GCS ones; `add_remote_file()` refuses both store types as catalog labels.
 - `file delete` no longer says a deletion cannot be undone: the server keeps the content for a grace period.
 - A file whose store is not configured on the server is explained in `file get`, CLI errors, and dataset downloads.
 
