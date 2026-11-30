@@ -217,9 +217,11 @@ class AccessGrant(BaseModel):
     '''One principal's access to a resource (GET/PUT /resources/{mfid}/access/...).'''
 
     principal_id: str
-    principal_type: Literal[
-        'user', 'service_account', 'project', 'instrument', 'public', 'system', 'unknown'
-    ]
+    # str too, so a principal type added by a newer API does not fail the whole listing.
+    principal_type: Union[Literal[
+        'user', 'service_account', 'project', 'instrument', 'instrument_members',
+        'public', 'system', 'unknown'
+    ], str]
     permission: Literal['viewer', 'contributor', 'editor', 'admin', 'owner']
     slug: Optional[str] = None
     display_name: Optional[str] = None
