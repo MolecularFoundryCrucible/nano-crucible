@@ -162,6 +162,8 @@ def _error_hint(error_type, status, details):
         return ("The server will not serve this file because its stored location is not "
                 "valid. Ask a Crucible administrator to check the file record.")
     codes = {item.get('code') for item in details}
+    if status == 412 and 'etag_mismatch' in codes:
+        return "Someone changed the record since it was read; run the command again to start from the current version."
     if status == 503 and 'store_unavailable' in codes:
         return ("The file's metadata is intact, but its content cannot be served, replaced, or "
                 "restored until a Crucible administrator configures its store on this server.")

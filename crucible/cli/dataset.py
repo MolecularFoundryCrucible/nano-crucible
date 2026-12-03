@@ -920,7 +920,7 @@ Examples:
 
 def _edit_dataset(dsid, client, debug=False):
     """Core edit logic for a dataset — shared with the top-level 'crucible edit' command."""
-    dataset = client.datasets.get(dsid, include_metadata=True)
+    dataset = client.datasets.get(dsid)
     if dataset is None:
         logger.error(f"Dataset not found: {dsid}")
         sys.exit(1)
@@ -928,7 +928,8 @@ def _edit_dataset(dsid, client, debug=False):
     from .schema import DATASET_FIELDS, ordered_dict
     valid_fields = set(_dataset_updatable_fields())
     original_fields = ordered_dict(DATASET_FIELDS, dataset, verbose=True, editable_only=True)
-    original_meta = dataset.get('scientific_metadata') or {}
+    stored_meta = client.datasets.get_scientific_metadata(dsid)
+    original_meta = stored_meta.get('scientific_metadata') or {}
 
     original = dict(original_fields)
     original['scientific_metadata'] = original_meta
@@ -959,7 +960,8 @@ def _edit_dataset(dsid, client, debug=False):
         if field_changes:
             client.datasets.update(dsid, **field_changes)
         if meta_changed:
-            client.datasets.update_scientific_metadata(dsid, edited_meta, overwrite=True)
+            client.datasets.update_scientific_metadata(dsid, edited_meta, overwrite=True,
+                                                       etag=stored_meta.get('etag'))
 
         diff_updated = dict(field_changes)
         if meta_changed:

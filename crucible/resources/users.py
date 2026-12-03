@@ -7,6 +7,7 @@ Provides organized access to user-related API endpoints.
 """
 
 import logging
+from datetime import datetime
 from typing import TYPE_CHECKING, Any, Optional, Dict, List, Sequence, Union
 from .base import BaseResource, ListResult
 from ..constants import (
@@ -200,6 +201,36 @@ class UserOperations(BaseResource):
         from .account import _key_page
         return _key_page(self, f'/users/{user_ref}/apikeys', state, limit, cursor,
                          privilege_mode='elevated')
+
+    def create_api_key(self, user_ref: str, name: str,
+                       expires_at: Optional[Union[datetime, str]] = None,
+                       never_expires: bool = False) -> Dict:
+        """Create an API key for a person or service account. Platform administrators only.
+
+        Their other keys keep working, so a key can be replaced without
+        downtime. Needs a recent browser sign-in, not an API key (403
+        hub_session_required), and Crucible API 4.2.0 or later.
+
+        Args:
+            user_ref: Canonical user ORCID, MFID, or username
+            name: What the key is for (1 to 100 characters).
+            expires_at: When the key stops working, at most a year away; a
+                year when omitted. A datetime should be timezone-aware.
+            never_expires: The key works until it is revoked; not with expires_at.
+
+        Returns:
+            Dict: ApiKeyCreated. api_key holds the key and is returned only
+                here, so store it now.
+
+        Raises:
+            ValueError: Both expires_at and never_expires were given.
+        """
+        from .account import _key_body
+        from ..models import ApiKeyCreated
+        raw = self._request('post', f'/users/{user_ref}/apikeys',
+                            json=_key_body(name, expires_at, never_expires),
+                            retry=False, log_body=False, privilege_mode='elevated')
+        return ApiKeyCreated.model_validate(raw).model_dump()
 
     def revoke_api_key(self, user_ref: str, key_id: int) -> None:
         """Revoke one of a person's API keys. Platform administrators only.

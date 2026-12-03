@@ -480,17 +480,40 @@ class BaseResource:
     def search_scientific_metadata(self, *args, **kwargs):
         """Removed in 4.0.0: use search_metadata() instead."""
 
-    @_removed_parameter('resource_id', 'resource_mfid')
-    def get_scientific_metadata(self, resource_mfid: str) -> dict:
-        """Get scientific metadata for a resource."""
-        return self._request('get', f'/resources/{self._resource_mfid(resource_mfid)}/metadata')
+    def _metadata_request(self, request, etag: Optional[str] = None) -> dict:
+        from requests.structures import CaseInsensitiveDict
+        headers: CaseInsensitiveDict = CaseInsensitiveDict()
+        raw = request(response_headers=headers, headers={'If-Match': etag} if etag else None)
+        return {**raw, 'etag': headers.get('ETag')}
 
     @_removed_parameter('resource_id', 'resource_mfid')
-    def replace_scientific_metadata(self, resource_mfid: str, metadata: dict) -> dict:
-        """Create new scientific metadata entry for a resource."""
-        return self._request(
+    def get_scientific_metadata(self, resource_mfid: str) -> dict:
+        """Get scientific metadata for a resource.
+
+        Returns:
+            dict: {'unique_id': str, 'scientific_metadata': dict, 'etag': str}.
+                Pass etag to update_scientific_metadata() or
+                replace_scientific_metadata() to refuse the write if the
+                metadata changed since; it is None from APIs before 4.3.0.
+        """
+        return self._metadata_request(lambda **kw: self._request(
+            'get', f'/resources/{self._resource_mfid(resource_mfid)}/metadata', **kw))
+
+    @_removed_parameter('resource_id', 'resource_mfid')
+    def replace_scientific_metadata(self, resource_mfid: str, metadata: dict,
+                                    etag: Optional[str] = None) -> dict:
+        """Replace a resource's scientific metadata with a new document. Requires editor access.
+
+        Args:
+            etag: The etag from get_scientific_metadata(); the write is then
+                refused with 412 etag_mismatch if the metadata changed since.
+
+        Returns:
+            dict: As get_scientific_metadata(), after the write.
+        """
+        return self._metadata_request(lambda **kw: self._request(
             'post', f'/resources/{self._resource_mfid(resource_mfid)}/metadata',
-            json=metadata, params={'overwrite': True})
+            json=metadata, params={'overwrite': True}, **kw), etag)
 
     def _add_first_scientific_metadata(self, resource_ref: str, metadata: dict) -> dict:
         """Attach metadata to a record this client just created.
@@ -503,15 +526,26 @@ class BaseResource:
 
     @_removed_parameter('resource_id', 'resource_mfid')
     def update_scientific_metadata(self, resource_mfid: str, metadata: dict,
-                                   overwrite: bool = False) -> dict:
-        """Add or Update scientific metadata for a resource.
+                                   overwrite: bool = False, etag: Optional[str] = None) -> dict:
+        """Merge into, or replace, a resource's scientific metadata. Requires editor access.
+
+        A merge combines objects key by key at every depth (Crucible API 4.3.0
+        and later; older APIs merge top-level keys only), so nested keys not
+        named are kept. Any other value, a list or None included, replaces the
+        stored value; None stores null and does not remove the key. To remove
+        keys, replace the whole document with overwrite=True.
 
         Args:
-            overwrite: If True, replace all metadata (POST); if False, merge with existing (PATCH)
+            metadata: The keys to merge, or the whole document with overwrite=True.
+            overwrite: If True, replace all metadata (POST); if False, merge (PATCH).
+            etag: The etag from get_scientific_metadata(); the write is then
+                refused with 412 etag_mismatch if the metadata changed since.
+
+        Returns:
+            dict: As get_scientific_metadata(), after the write.
         """
         if overwrite:
-            return self._request(
-                'post', f'/resources/{self._resource_mfid(resource_mfid)}/metadata',
-                json=metadata, params={'overwrite': overwrite})
-        return self._request(
-            'patch', f'/resources/{self._resource_mfid(resource_mfid)}/metadata', json=metadata)
+            return self.replace_scientific_metadata(resource_mfid, metadata, etag=etag)
+        return self._metadata_request(lambda **kw: self._request(
+            'patch', f'/resources/{self._resource_mfid(resource_mfid)}/metadata',
+            json=metadata, **kw), etag)

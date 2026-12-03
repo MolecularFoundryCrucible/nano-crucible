@@ -39,7 +39,7 @@ Running `crucible` without a command starts the interactive shell. See the [CLI 
 - API errors add a next step where one applies: `crucible login` or `crucible config init` for a rejected key or sign-in, `crucible whoami` for missing permissions, `read_timeout` for slow responses.
 - With `--json`, the hint appears as `error.hint`.
 
-`--json` is available for dataset, sample, project, and instrument `list`, `get`, `search`, and `search-metadata`; dataset `list-parents`, `list-children`, `list-samples`, `list-files`, `list-keywords`, and `facets`; sample `list-parents`, `list-children`, `list-datasets`, and `facets`; project and instrument `list-users`; user `get`, `list`, `search`, `list-datasets`, `list-projects`, `list-access-groups`, `list-keys`, `approve`, and `set-role`; service-account `get`, `show`, `list`, `set-role`, and `list-access-groups`; file, ingestion, `ag`, and deletion `list` and `get`; `ag mine`, `deletion list-deleted` and `get-deleted`, `file ingestion`, and `ingestion list-ingestors`; account `show`, `keys list`, and `keys create`; `print barcode`; and `whoami` and `status`. List and search commands return arrays, while single-record commands, `facets`, `whoami`, and `status` return objects. `dataset list-files` adds each file's signed `download_url`. The generic `get` command uses `-o json` (`--output json`) instead.
+`--json` is available for dataset, sample, project, and instrument `list`, `get`, `search`, and `search-metadata`; dataset `list-parents`, `list-children`, `list-samples`, `list-files`, `list-keywords`, and `facets`; sample `list-parents`, `list-children`, `list-datasets`, and `facets`; project and instrument `list-users`; user `get`, `list`, `search`, `list-datasets`, `list-projects`, `list-access-groups`, `list-keys`, `create-key`, `approve`, and `set-role`; service-account `get`, `show`, `list`, `set-role`, and `list-access-groups`; file, ingestion, `ag`, and deletion `list` and `get`; `ag mine`, `deletion list-deleted` and `get-deleted`, `file ingestion`, and `ingestion list-ingestors`; account `show`, `keys list`, and `keys create`; `print barcode`; and `whoami` and `status`. List and search commands return arrays, while single-record commands, `facets`, `whoami`, and `status` return objects. `dataset list-files` adds each file's signed `download_url`. The generic `get` command uses `-o json` (`--output json`) instead.
 
 ## Dataset commands
 
@@ -219,6 +219,7 @@ Most user-management commands require administrator permissions.
 | `user edit USER` | Edit a user record interactively |
 | `user set-role USER ROLE` | Change a human user's platform role (`none`, `contributor`, `admin`); human platform admins only |
 | `user list-keys USER [--inactive]` | List a user's API keys, never the keys themselves; admin only |
+| `user create-key USER NAME [--expires DATE \| --never-expires]` | Create an API key for a user and show it once; their other keys keep working; admin only, needs a recent browser sign-in |
 | `user revoke-keys USER [--key ID] [--yes]` | Revoke every API key held by a user, or one with `--key`; admin only |
 | `user approve USER` | Let in an account waiting for approval; admin only |
 | `user reject USER [--yes]` | Delete an account waiting for approval, freeing its username and login; admin only |
@@ -301,7 +302,7 @@ These commands operate on the currently authenticated account and do not require
 | `account update` | Update profile fields |
 | `account edit` | Edit the current profile interactively |
 | `account keys list [--inactive]` | List your API keys, never the keys themselves |
-| `account keys create NAME [--expires DATE]` | Create an API key and show it once; needs a recent browser sign-in, not an API key |
+| `account keys create NAME [--expires DATE \| --never-expires]` | Create an API key and show it once; needs a recent browser sign-in, not an API key |
 | `account keys rename ID NAME` | Rename one of your API keys |
 | `account keys revoke ID [--yes]` | Revoke one of your API keys |
 | `account verify` | Check API-key validity and expiry |

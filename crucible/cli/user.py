@@ -47,6 +47,7 @@ def register_subcommand(subparsers):
     _register_list(user_subparsers)
     _register_set_role(user_subparsers)
     _register_list_keys(user_subparsers)
+    _register_create_key(user_subparsers)
     _register_revoke_keys(user_subparsers)
     _register_approve(user_subparsers)
     _register_reject(user_subparsers)
@@ -796,6 +797,47 @@ def _execute_list_keys(args):
     except Exception as e:
         from .helpers import fail
         fail("listing API keys", e, args)
+
+
+def _register_create_key(subparsers):
+    from .account import add_expiry_arguments
+    parser = subparsers.add_parser(
+        'create-key',
+        help='Create an API key for a user (admin only)',
+        description='Create an API key for a human user or service account and show it once. '
+                    'Their other keys keep working. Needs a recent browser sign-in.',
+        formatter_class=term.ColorHelpFormatter,
+        epilog="""
+Examples:
+    crucible user create-key ingest-bot rotation-2027
+    crucible user create-key ingest-bot pipeline --never-expires
+"""
+    )
+    parser.add_argument('user', metavar='USER', help='ORCID, MFID, username, or email of the user')
+    parser.add_argument('name', metavar='NAME', help='What the key is for, such as a machine or script')
+    add_expiry_arguments(parser)
+    parser.add_argument('--json', action='store_true', default=False, help='Output as JSON')
+    parser.set_defaults(func=_execute_create_key)
+
+
+def _execute_create_key(args):
+    from crucible.config import get_client
+    from .account import expiry_kwargs, print_created_key
+    from .helpers import require_elevation, resolve_user_id
+    try:
+        client = get_client()
+        require_elevation(client, 'create user API keys')
+        user_id = resolve_user_id(client, args.user)
+        key = client.users.create_api_key(user_id, args.name, **expiry_kwargs(args))
+        print_created_key(key, args)
+        if not getattr(args, 'json', False):
+            print(f"  {term.dim(f'Give it to {args.user} now: it is not shown again.')}")
+    except ValueError as e:
+        logger.error(str(e))
+        sys.exit(1)
+    except Exception as e:
+        from .helpers import fail
+        fail("creating an API key", e, args)
 
 
 def _register_revoke_keys(subparsers):

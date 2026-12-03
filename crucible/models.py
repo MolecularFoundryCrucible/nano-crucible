@@ -495,6 +495,9 @@ class Pipeline(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
     parameters_schema: Optional[Dict] = None
+    deployments: Optional[List[str]] = None
+    running: Optional[bool] = None
+    last_seen_at: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True, extra='allow')
 
@@ -512,6 +515,9 @@ class PostprocessingRun(BaseModel):
     requested_at: Optional[str] = None
     started_at: Optional[str] = None
     finished_at: Optional[str] = None
+    published_at: Optional[str] = None
+    parameters_schema_hash: Optional[str] = None
+    warnings: Optional[List[Dict]] = None  # [{code: "no_live_worker" | "queue_deferred", message}]
 
     model_config = ConfigDict(from_attributes=True, extra='allow')
 

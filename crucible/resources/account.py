@@ -19,6 +19,19 @@ from ..utils.deprecation import _removed
 logger = logging.getLogger(__name__)
 
 
+def _key_body(name: str, expires_at: Optional[Union[datetime, str]],
+              never_expires: bool) -> Dict:
+    if never_expires and expires_at is not None:
+        raise ValueError("Give expires_at or never_expires, not both.")
+    body: Dict = {'name': name}
+    if expires_at is not None:
+        body['expires_at'] = (expires_at.isoformat()
+                              if isinstance(expires_at, datetime) else expires_at)
+    if never_expires:
+        body['never_expires'] = True
+    return body
+
+
 class AccountOperations(BaseResource):
     """Self-service account operations.
 
@@ -70,7 +83,8 @@ class AccountOperations(BaseResource):
         """Removed in 4.0.0: use client.account.create_api_key() instead."""
 
     def create_api_key(self, name: str,
-                       expires_at: Optional[Union[datetime, str]] = None) -> Dict:
+                       expires_at: Optional[Union[datetime, str]] = None,
+                       never_expires: bool = False) -> Dict:
         """Create another API key for the caller.
 
         Needs a recent sign-in, not an API key: a key gets 403
@@ -81,16 +95,18 @@ class AccountOperations(BaseResource):
                 it (1 to 100 characters).
             expires_at: When the key stops working, at most a year away; a
                 year when omitted. A datetime should be timezone-aware.
+            never_expires: The key works until it is revoked (Crucible API
+                4.2.0 and later); not with expires_at.
 
         Returns:
             Dict: ApiKeyCreated. api_key holds the key and is returned only
                 here, so store it now.
+
+        Raises:
+            ValueError: Both expires_at and never_expires were given.
         """
-        body = {'name': name}
-        if expires_at is not None:
-            body['expires_at'] = (expires_at.isoformat()
-                                  if isinstance(expires_at, datetime) else expires_at)
-        raw = self._request('post', '/account/apikeys', json=body,
+        raw = self._request('post', '/account/apikeys',
+                            json=_key_body(name, expires_at, never_expires),
                             retry=False, log_body=False)
         return ApiKeyCreated.model_validate(raw).model_dump()
 

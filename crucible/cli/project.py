@@ -969,7 +969,7 @@ Examples:
 
 def _edit_project(project_id, client, debug=False):
     """Core edit logic for a project - shared with top-level 'crucible edit' command."""
-    project = client.projects.get(project_id, include_metadata=True)
+    project = client.projects.get(project_id)
     if project is None:
         logger.error(f"Project not found: {project_id}")
         sys.exit(1)
@@ -977,7 +977,8 @@ def _edit_project(project_id, client, debug=False):
     from .schema import PROJECT_FIELDS, ordered_dict
     valid_fields = set(_project_updatable_fields())
     original_fields = ordered_dict(PROJECT_FIELDS, project, verbose=True, editable_only=True)
-    original_meta = project.get('scientific_metadata') or {}
+    stored_meta = client.projects.get_scientific_metadata(project.get('unique_id') or project_id)
+    original_meta = stored_meta.get('scientific_metadata') or {}
 
     original = dict(original_fields)
     original['scientific_metadata'] = original_meta
@@ -1005,7 +1006,8 @@ def _edit_project(project_id, client, debug=False):
         if field_changes:
             client.projects.update(project_ref, **field_changes)
         if meta_changed:
-            client.projects.update_scientific_metadata(project_ref, edited_meta, overwrite=True)
+            client.projects.update_scientific_metadata(project_ref, edited_meta, overwrite=True,
+                                                       etag=stored_meta.get('etag'))
         new_id = field_changes.get('project_id')
         if new_id and new_id != project.get('project_id'):
             _follow_project_rename(project.get('project_id'), new_id)

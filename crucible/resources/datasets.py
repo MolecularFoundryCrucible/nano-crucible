@@ -709,9 +709,15 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
 
         Returns:
             Dict: The PostprocessingRun record (status "requested" for a new run).
+                warnings lists what stood in the way, though the run is queued
+                either way: no_live_worker (no worker offering the pipeline
+                runs, so the run waits for one) or queue_deferred (the message
+                queue did not take it yet; the server sends it again).
 
         Raises:
-            HTTPError 422: Unknown pipeline or invalid parameters.
+            HTTPError 422: Unknown pipeline (unknown_pipeline), invalid
+                parameters, or a dataset or sample named in them that the
+                caller cannot read (invalid_record_reference).
         """
         from ..models import PostprocessingRun
 

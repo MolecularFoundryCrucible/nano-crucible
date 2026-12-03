@@ -909,7 +909,7 @@ Examples:
 
 def _edit_instrument(uid, client, debug=False):
     """Core edit logic for an instrument - shared with top-level 'crucible edit' command."""
-    instrument = client.instruments.get(uid, include_metadata=True)
+    instrument = client.instruments.get(uid)
     if instrument is None:
         logger.error(f"Instrument not found: {uid}")
         sys.exit(1)
@@ -917,7 +917,8 @@ def _edit_instrument(uid, client, debug=False):
     from .schema import INSTRUMENT_FIELDS, ordered_dict
     valid_fields = set(_instrument_updatable_fields())
     original_fields = ordered_dict(INSTRUMENT_FIELDS, instrument, verbose=True, editable_only=True)
-    original_meta = instrument.get('scientific_metadata') or {}
+    stored_meta = client.instruments.get_scientific_metadata(instrument['unique_id'])
+    original_meta = stored_meta.get('scientific_metadata') or {}
 
     original = dict(original_fields)
     original['scientific_metadata'] = original_meta
@@ -945,7 +946,8 @@ def _edit_instrument(uid, client, debug=False):
         if field_changes:
             client.instruments.update(uid, **field_changes)
         if meta_changed:
-            client.instruments.update_scientific_metadata(uid, edited_meta, overwrite=True)
+            client.instruments.update_scientific_metadata(uid, edited_meta, overwrite=True,
+                                                          etag=stored_meta.get('etag'))
 
         diff_updated = dict(field_changes)
         if meta_changed:
