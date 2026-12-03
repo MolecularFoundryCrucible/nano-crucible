@@ -139,7 +139,7 @@ class AccountOperations(BaseResource):
         valid False once it has expired.
 
         Returns:
-            Dict: {valid: bool, created_at: str, expires_at: str, last_used_at: str | None}
+            Dict: {valid: bool, created_at: str, expires_at: str | None (never expires), last_used_at: str | None}
         """
         return self._request('get', '/account/verify')
 

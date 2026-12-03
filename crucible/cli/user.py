@@ -280,7 +280,7 @@ def _show_user(user):
             valid = status.get('valid')
             _p("API key", term.green('valid') if valid else term.red('invalid'))
             _p("Issued", term.fmt_date(status.get('created_at')))
-            _p("Expires", term.fmt_date(status.get('expires_at')))
+            _p("Expires", term.fmt_date(status['expires_at']) if status.get('expires_at') else 'never')
         elif can_manage_api_key:
             _p("API key", term.dim('none issued'))
 

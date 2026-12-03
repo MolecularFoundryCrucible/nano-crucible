@@ -23,6 +23,7 @@ Stores, settings, and restoring deleted files need Crucible API 4.1.0.
 
 ### Fixed
 
+- `user get`, `service-account get`, and `account verify` show an API key that never expires as expiring "never" instead of "-".
 - `list_access()` reads an instrument's members group (`instrument_members`) and principal types added by newer APIs instead of failing the whole listing.
 - `get_settings()` returns the settings ETag when the server or a proxy sends the header in lowercase.
 - Changing or removing `api_key` with `config set`, `unset`, `edit`, or `init` ends the sign-in to the configured API, which would otherwise keep being used instead of the key.

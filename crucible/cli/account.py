@@ -261,7 +261,7 @@ def _execute_verify(args):
         valid = info.get('valid', False)
         _p("Valid",   term.green("yes") if valid else term.red("no"))
         _p("Created", term.fmt_ts(info.get('created_at')))
-        _p("Expires", term.fmt_ts(info.get('expires_at')))
+        _p("Expires", term.fmt_ts(info.get('expires_at')) or 'never')
         if info.get('last_used_at'):
             _p("Last used", term.fmt_ts(info.get('last_used_at')))
     except _req.exceptions.HTTPError as e:
