@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 4.1.0
+
 New features need Crucible API 4.3.0.
 
 ### Added

@@ -504,8 +504,6 @@ def test_settings_carry_the_etag_and_merge_changes():
 
 
 def test_settings_command_builds_one_merge_patch(monkeypatch):
-    from crucible.cli import _settings
-
     client = SimpleNamespace(instruments=MagicMock())
     client.instruments.update_settings.return_value = {'settings': {}}
     monkeypatch.setattr('crucible.config.get_client', lambda: client)
