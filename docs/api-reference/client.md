@@ -21,7 +21,8 @@ A new client uses the first credential it finds: an `api_key` argument, then `CR
 | `client.projects` | `ProjectOperations` | Project CRUD, user management |
 | `client.instruments` | `InstrumentOperations` | Instrument CRUD |
 | `client.users` | `UserOperations` | User management (admin) |
-| `client.files` | `FileOperations` | File lookup, download, and ingestion by MFID |
+| `client.files` | `FileOperations` | File lookup, download, ingestion, and restore by MFID |
+| `client.storage` | `StorageOperations` | The stores uploaded files can be kept in |
 | `client.account` | `AccountOperations` | Self-service profile, API keys, verification |
 | `client.ingestions` | `IngestionOperations` | Ingestion request management |
 | `client.postprocessing` | `PostprocessingOperations` | Postprocessing pipelines and runs |

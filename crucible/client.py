@@ -140,7 +140,7 @@ class CrucibleClient:
         from .resources import FileOperations, DatasetOperations, SampleOperations, \
         ProjectOperations, UserOperations, InstrumentOperations, DeletionOperations, \
         GraphOperations, AccountOperations, IngestionOperations, ServiceAccountOperations, \
-        AccessGroupOperations, PostprocessingOperations, PrintOperations
+        AccessGroupOperations, PostprocessingOperations, PrintOperations, StorageOperations
 
         self.files = FileOperations(self)
         self.datasets = DatasetOperations(self)
@@ -155,6 +155,7 @@ class CrucibleClient:
         self.service_accounts = ServiceAccountOperations(self)
         self.access_groups = AccessGroupOperations(self)
         self.postprocessing = PostprocessingOperations(self)
+        self.storage = StorageOperations(self)
         self.print = PrintOperations(self)
         self._authorization: Optional['AccountAuthorization'] = None
         self._capabilities: Optional['AccountCapabilities'] = None
@@ -164,6 +165,7 @@ class CrucibleClient:
 
         self.request_ingestion = True
         self.replace_existing = False
+        self.upload_store: Optional[str] = None
 
     def _load_profile(self, refresh: bool = False) -> None:
         """Populate the cached authorization and capability blocks."""
@@ -319,7 +321,8 @@ class CrucibleClient:
 
     def _request(self, method: str, endpoint: str,
                  privilege_mode: Optional[str] = None,
-                 retry: bool = True, log_body: bool = True, **kwargs) -> Any:
+                 retry: bool = True, log_body: bool = True,
+                 response_headers: Optional[Dict] = None, **kwargs) -> Any:
         """Make an HTTP request to the API.
 
         Args:
@@ -335,6 +338,10 @@ class CrucibleClient:
                 request, including with retry=False.
             log_body: Whether the response body may be written to the debug
                 log. Set False when it carries credentials such as signed URLs.
+            response_headers: A dict filled with the successful response's
+                headers, for callers that need one such as an ETag. Pass a
+                requests CaseInsensitiveDict: servers and proxies may send
+                header names in any case.
             **kwargs: Additional arguments to pass to requests, including a
                 timeout that replaces the configured one.
 
@@ -378,6 +385,8 @@ class CrucibleClient:
         if not response.ok:
             from .errors import CrucibleAPIError
             raise CrucibleAPIError.from_response(response)
+        if response_headers is not None:
+            response_headers.update(response.headers)
         try:
             if response.content:
                 return response.json()

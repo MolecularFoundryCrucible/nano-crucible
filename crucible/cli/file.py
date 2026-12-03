@@ -12,7 +12,7 @@ import json
 import logging
 from . import term
 from .helpers import add_limit_arguments, count_label, print_more_hint, resolve_limit, page_kwargs
-from ..utils.io import storage_display_name
+from ..utils.io import is_stored, storage_display_name
 
 logger = logging.getLogger(__name__)
 
@@ -23,10 +23,9 @@ def _bare_name(file_record: dict) -> str:
 
 
 def _status_label(file_record: dict) -> str:
-    """Short colored status for a file record: ingested / pending / a non-gcs backend name."""
-    backend = file_record.get('storage_backend') or 'gcs'
-    if backend != 'gcs':
-        return backend
+    """Short colored status for a file record: ingested / pending / a catalog backend name."""
+    if not is_stored(file_record):
+        return file_record.get('storage_backend') or 'cataloged'
     return term.green('ingested') if file_record.get('storage_path') else term.yellow('pending')
 
 
@@ -47,6 +46,9 @@ def register_subcommand(subparsers):
     _register_request_ingestion(file_subparsers)
     _register_replace(file_subparsers)
     _register_delete(file_subparsers)
+    _register_deleted(file_subparsers)
+    _register_restore(file_subparsers)
+    _register_purge(file_subparsers)
 
 
 def _register_list(subparsers):
@@ -164,10 +166,11 @@ def _execute_get(args):
         _p("Name",    _bare_name(f))
         _p("Size",    term.fmt_size(f.get('size')))
         _p("SHA256",  f.get('sha256_hash'))
+        if f.get('store_id'):
+            _p("Store", f['store_id'])
 
-        backend = f.get('storage_backend') or 'gcs'
-        if backend != 'gcs':
-            _p("Status",   f"Cataloged ({backend})")
+        if not is_stored(f):
+            _p("Status",   f"Cataloged ({f.get('storage_backend')})")
             _p("Location", f.get('storage_path') or term.dim("(not set)"))
             if f.get('access_note'):
                 _p("Access note", f['access_note'])
@@ -176,8 +179,10 @@ def _execute_get(args):
             try:
                 url = client.files.get_download_link(args.file_id)
                 _p("Download", term.navigation_link(_bare_name(f), url))
-            except Exception:
-                _p("Download", term.dim("unavailable"))
+            except Exception as e:
+                reason = ("its store is not configured on this server"
+                          if getattr(e, 'code', None) == 'store_unavailable' else None)
+                _p("Download", term.dim(f"unavailable ({reason})" if reason else "unavailable"))
         else:
             _p("Status", term.yellow("Pending ingestion"))
 
@@ -260,6 +265,9 @@ Examples:
                         help='Replace without requesting ingestion')
     parser.add_argument('--wait', action='store_true',
                         help='Wait for ingestion to complete before returning')
+    parser.add_argument('--store', metavar='STORE_ID', default=None,
+                        help="Store to upload the new content to (see \"crucible stores\"); "
+                             "by default the file's current store")
     parser.add_argument('-y', '--yes', action='store_true', default=False,
                         help='Skip the confirmation prompt')
     from .helpers import complete_ingestors
@@ -298,7 +306,7 @@ def _execute_replace(args):
             result = client.files.replace(
                 args.file_id, str(path), etag=record.get('etag'),
                 ingestion_class=args.ingestor, wait_for_ingestion_response=args.wait,
-                skip_ingestion=args.no_ingest)
+                skip_ingestion=args.no_ingest, store_id=args.store)
         updated = result['associated_file']
         term.success(f"Replaced {updated.get('filename') or name}", args)
         _p = term.field_printer(10)
@@ -315,7 +323,8 @@ def _register_delete(subparsers):
         'delete',
         help='Delete a file by MFID',
         description=(
-            'Permanently delete a file record and its stored data. '
+            "Delete a file. Its stored content is kept for the server's grace period, during "
+            'which a dataset admin can bring it back with "crucible file restore". '
             'Prompts for confirmation unless -y is given.'
         ),
         formatter_class=term.ColorHelpFormatter,
@@ -338,7 +347,7 @@ def _execute_delete(args):
     from crucible.config import get_client
     from .helpers import prompt_confirm
     confirmed = args.yes or prompt_confirm(
-        f"Delete file {args.file_id}? This cannot be undone.",
+        f"Delete file {args.file_id}?",
         option='--yes',
     )
     if not confirmed:
@@ -352,6 +361,132 @@ def _execute_delete(args):
         from .helpers import fail
         fail("deleting file", e, args)
 
+
+
+def _add_dataset_argument(parser):
+    parser.add_argument('--dataset', '-d', metavar='DATASET_MFID', required=True,
+                        help='MFID of the dataset the file was deleted from')
+
+
+def _register_deleted(subparsers):
+    parser = subparsers.add_parser(
+        'deleted',
+        help="List a dataset's deleted files that can still be restored",
+        description="List a dataset's deleted files whose content is still kept, newest first, "
+                    "with the time until which each can be restored. Requires admin on the dataset.",
+        formatter_class=term.ColorHelpFormatter,
+        epilog="""
+Examples:
+    crucible file deleted --dataset DATASET_MFID
+    crucible file deleted -d DATASET_MFID --json
+""",
+    )
+    _add_dataset_argument(parser)
+    add_limit_arguments(parser, 'deleted files')
+    parser.add_argument('--json', action='store_true', default=False,
+                        help='Output as JSON array')
+    parser.set_defaults(func=_execute_deleted)
+
+
+def _execute_deleted(args):
+    """Execute 'crucible file deleted'."""
+    from crucible.config import get_client
+    from .helpers import fail
+    try:
+        limit = resolve_limit(args)
+        files = get_client().files.list_deleted(args.dataset, limit=limit, **page_kwargs(args))
+    except Exception as e:
+        fail("listing deleted files", e, args)
+        return
+    if args.json:
+        print_more_hint(files, limit, args)
+        print(json.dumps(files, indent=2, default=str))
+        return
+    term.header(f"Deleted files · {args.dataset} ({count_label(files)})")
+    if not files:
+        print(f"  {term.dim('No deleted files can be restored.')}")
+        return
+    rows = [(f.get('filename') or '-',
+             term.fmt_size(f.get('size')) if f.get('size') is not None else '-',
+             term.cyan(f.get('file_mfid', '')),
+             term.fmt_date(f.get('deleted_at')),
+             term.fmt_date(f.get('restorable_until')))
+            for f in files]
+    term.table(rows, ['File', 'Size', 'MFID', 'Deleted', 'Restorable until'],
+               max_widths=[40, 10, 26, 20, 20], min_widths=[4, 4, 26, 7, 7])
+    print_more_hint(files, limit, args)
+
+
+def _register_restore(subparsers):
+    parser = subparsers.add_parser(
+        'restore',
+        help='Restore a deleted file',
+        description="Bring back a deleted file with its MFID, filename, content, and ingestion "
+                    'requests, while its content is still kept (see "crucible file deleted"). '
+                    "Requires admin on the dataset.",
+        formatter_class=term.ColorHelpFormatter,
+        epilog="""
+Examples:
+    crucible file restore FILE_MFID --dataset DATASET_MFID
+""",
+    )
+    parser.add_argument('file_id', metavar='FILE_MFID', help='MFID of the deleted file')
+    _add_dataset_argument(parser)
+    parser.add_argument('--json', action='store_true', default=False,
+                        help='Output the restored file as JSON')
+    parser.set_defaults(func=_execute_restore)
+
+
+def _execute_restore(args):
+    """Execute 'crucible file restore'."""
+    from crucible.config import get_client
+    from .helpers import fail
+    try:
+        record = get_client().files.restore(args.file_id, args.dataset)
+    except Exception as e:
+        fail("restoring file", e, args)
+        return
+    if args.json:
+        print(json.dumps(record, indent=2, default=str))
+        return
+    term.success(f"Restored {_bare_name(record) or args.file_id}", args)
+
+
+def _register_purge(subparsers):
+    parser = subparsers.add_parser(
+        'purge',
+        help='Remove a deleted file for good',
+        description="End a deleted file's grace period now: it can no longer be restored, and "
+                    "the server's next storage cleanup removes its content. Requires admin on the "
+                    "dataset. Prompts for confirmation unless -y is given.",
+        formatter_class=term.ColorHelpFormatter,
+        epilog="""
+Examples:
+    crucible file purge FILE_MFID --dataset DATASET_MFID
+    crucible file purge FILE_MFID -d DATASET_MFID --yes
+""",
+    )
+    parser.add_argument('file_id', metavar='FILE_MFID', help='MFID of the deleted file')
+    _add_dataset_argument(parser)
+    parser.add_argument('-y', '--yes', action='store_true',
+                        help='Confirm without prompting')
+    parser.set_defaults(func=_execute_purge)
+
+
+def _execute_purge(args):
+    """Execute 'crucible file purge'."""
+    from crucible.config import get_client
+    from .helpers import fail, prompt_confirm
+    if not (args.yes or prompt_confirm(
+            f"Purge deleted file {args.file_id}? It can no longer be restored.", option='--yes')):
+        print("Aborted.")
+        return
+    try:
+        get_client().files.purge(args.file_id, args.dataset)
+    except Exception as e:
+        fail("purging file", e, args)
+        return
+    term.success(f"Purged {args.file_id}; storage cleanup removes its content", args)
 
 def _register_ingestion(subparsers):
     parser = subparsers.add_parser(

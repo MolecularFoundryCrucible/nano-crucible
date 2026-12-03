@@ -163,7 +163,7 @@ def test_keys_create_json_prints_the_key_once(monkeypatch, capsys):
     args.func(args)
 
     assert json.loads(capsys.readouterr().out) == created
-    client.account.create_api_key.assert_called_once_with('ci', expires_at=None)
+    client.account.create_api_key.assert_called_once_with('ci', expires_at=None, never_expires=False)
 
 
 def test_upload_progress_ignores_reports_after_a_file_finished():

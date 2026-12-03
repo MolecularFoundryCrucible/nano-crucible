@@ -89,6 +89,7 @@ nav:
     - Instruments: api-reference/instruments.md
     - Users: api-reference/users.md
     - Files: api-reference/files.md
+    - Storage: api-reference/storage.md
     - Account: api-reference/account.md
     - Service accounts: api-reference/service-accounts.md
     - Deletions: api-reference/deletions.md

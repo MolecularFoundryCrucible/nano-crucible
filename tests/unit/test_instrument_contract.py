@@ -482,3 +482,36 @@ def test_instrument_access_list_still_works(monkeypatch):
     client.instruments.list_access.return_value = []
     _instrument_cli(['access', 'list', 'titan'], client, monkeypatch)
     client.instruments.list_access.assert_called_once_with('titan')
+
+
+def test_settings_carry_the_etag_and_merge_changes():
+    operations = make_ops()
+
+    def request(method, path, response_headers=None, **kwargs):
+        response_headers['etag'] = '"s2"'
+        return {'schema_version': 1, 'revision': 2, 'settings': {'default_store_id': 'nersc'}}
+    operations._request = MagicMock(side_effect=request)
+
+    read = operations.get_settings('tem1')
+    operations.update_settings('tem1', etag=read['etag'], default_store_id=None)
+
+    assert read['etag'] == '"s2"'
+    first, second = operations._request.call_args_list
+    assert first.args == ('get', '/instruments/tem1/settings')
+    assert second.args == ('patch', '/instruments/tem1/settings')
+    assert second.kwargs['json'] == {'default_store_id': None}
+    assert second.kwargs['headers'] == {'If-Match': '"s2"'}
+
+
+def test_settings_command_builds_one_merge_patch(monkeypatch):
+    client = SimpleNamespace(instruments=MagicMock())
+    client.instruments.update_settings.return_value = {'settings': {}}
+    monkeypatch.setattr('crucible.config.get_client', lambda: client)
+    args = make_parser(instrument_cli.register_subcommand).parse_args(
+        ['instrument', 'settings', 'tem1', '--set', 'retention=30', '--set', 'note=raw',
+         '--unset', 'old', '--store', 'nersc', '--json'])
+
+    args.func(args)
+
+    client.instruments.update_settings.assert_called_once_with(
+        'tem1', retention=30, note='raw', old=None, default_store_id='nersc')

@@ -2,6 +2,43 @@
 
 ## Unreleased
 
+## 4.1.0
+
+New features need Crucible API 4.3.0.
+
+### Added
+
+- Several stores per server: `client.storage.stores()` and `crucible stores` list them, `store_id=` on `datasets.add_file()` and `files.replace()` (`client.upload_store`, `--store` on `dataset create`, `dataset add-file`, and `file replace`) chooses one, and file records report `store_id`.
+- Project and instrument settings: `get_settings()` and `update_settings()` on `client.projects` and `client.instruments`, and `project settings` and `instrument settings` with `--set`, `--unset`, and `--store` for `default_store_id`.
+- Restoring deleted files: `files.list_deleted()`, `files.restore()`, and `files.purge()`, and `file deleted`, `file restore`, and `file purge`.
+- API keys that never expire: `never_expires=True` on `account.create_api_key()` and `--never-expires` on `account keys create`.
+- Administrators create a key for another account with `users.create_api_key()` and `user create-key`.
+- Metadata ETags: `get_scientific_metadata()`, `update_scientific_metadata()`, and `replace_scientific_metadata()` return `etag` and accept `etag=` to refuse a write when the metadata changed since it was read.
+- `postprocess` shows a run's warnings, such as no running worker offering the pipeline, and runs carry `warnings`, `published_at`, and `parameters_schema_hash`.
+- `dataset pipelines` shows each pipeline's deployments, whether a worker offering it runs, and when one was last seen.
+
+### Changed
+
+- `update_scientific_metadata()` and `update --metadata` keep nested keys they do not name, as the API now merges nested objects; remove keys with `overwrite=True` or `--overwrite`.
+- The `edit` commands refuse to save scientific metadata that someone changed while the editor was open.
+- Locally generated MFIDs use `mfid` 2.0 (final RFC 9562 UUIDv7), like the API.
+- A file counts as stored (downloadable, replaceable, ingestible) when it has a `store_id`, so files in S3-compatible stores, whose `storage_backend` is `s3`, work like GCS ones; `add_remote_file()` refuses both store types as catalog labels.
+- `file delete` no longer says a deletion cannot be undone: the server keeps the content for a grace period.
+- A file whose store is not configured on the server is explained in `file get`, CLI errors, and dataset downloads.
+
+### Removed
+
+- `older_routes` on API key records, which the API no longer sends.
+
+### Fixed
+
+- `user get`, `service-account get`, `account verify`, and key lists show an API key that never expires as expiring "never" instead of "-".
+- `list_access()` reads an instrument's members group (`instrument_members`) and principal types added by newer APIs instead of failing the whole listing.
+- `get_settings()` returns the settings ETag when the server or a proxy sends the header in lowercase.
+- Changing or removing `api_key` with `config set`, `unset`, `edit`, or `init` ends the sign-in to the configured API, which would otherwise keep being used instead of the key.
+- Changing `api_url` warns that a configured API key will be sent to the new address, and `config edit` moves a sign-in along with an API that moved, like `config set`.
+- The shell no longer keeps using a removed credential after a config change or `logout`; it returns to the signed-out prompt.
+
 ## 4.0.1
 
 Sign-in by pasted code needs Crucible API 4.0.1.

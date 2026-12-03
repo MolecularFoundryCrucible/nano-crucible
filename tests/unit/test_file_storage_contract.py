@@ -73,6 +73,9 @@ def http_error(status, detail):
     (422, 'storage_path is assigned by the upload API for GCS files', 'set by the upload'),
     (422, 'size and sha256_hash are determined by the stored object for GCS files',
      'set by the upload'),
+    (503, {'code': 'store_unavailable', 'store_id': 'old', 'message': 'The store old ...'},
+     'configures its store'),
+    (409, {'code': 'replace_in_progress', 'upload_id': 'u1', 'message': '...'}, 'replacing this file'),
 ])
 def test_storage_errors_carry_a_hint(status, detail, fragment):
     assert fragment in helpers.format_cli_error('x', http_error(status, detail))['hint']
@@ -144,3 +147,27 @@ def test_file_download_uses_the_unauthenticated_storage_session(tmp_path):
 
     client._storage_session.get.assert_called_once_with('https://storage.example.test/a', stream=True)
     client._session.get.assert_not_called()
+
+
+def test_deleted_files_are_listed_restored_and_purged_through_their_dataset():
+    from crucible.resources.files import FileOperations
+
+    client = MagicMock()
+    operations = FileOperations(client)
+    operations._paginate = MagicMock(return_value=[
+        {'file_mfid': 'f1', 'dataset_mfid': DSID, 'filename': 'a.h5', 'size': 3,
+         'sha256_hash': 'h', 'store_id': 'main', 'deleted_at': '2026-11-24T10:00:00Z',
+         'restorable_until': '2026-12-24T10:00:00Z'}])
+    client._request.return_value = {'mfid': 'f1', 'filename': 'a.h5', 'store_id': 'main'}
+
+    listed = operations.list_deleted(DSID, limit=10)
+    restored = operations.restore('f1', DSID)
+    operations.purge('f1', DSID)
+
+    operations._paginate.assert_called_once_with(f'/datasets/{DSID}/deleted_files', {},
+                                                 limit=10, offset=0, cursor=None)
+    assert listed[0]['restorable_until'] == '2026-12-24T10:00:00Z'
+    assert restored['store_id'] == 'main'
+    assert [c.args for c in client._request.call_args_list] == [
+        ('post', f'/datasets/{DSID}/deleted_files/f1/restore'),
+        ('delete', f'/datasets/{DSID}/deleted_files/f1')]

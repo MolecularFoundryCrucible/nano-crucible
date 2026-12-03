@@ -10,7 +10,7 @@ import logging
 import warnings
 from typing import Any, Optional, List, Dict, Sequence, Union
 from .base import BaseResource, ListResult
-from .capabilities import AccessControlMixin, OwnershipMixin
+from .capabilities import AccessControlMixin, OwnershipMixin, SettingsMixin
 from .users import _as_query_list
 from ..constants import DEFAULT_LIMIT, PROJECT_ACCESS_ROLES, PROJECT_MEMBER_ROLES, PROJECT_SORTS
 from ..models import Project, ProjectMember
@@ -31,11 +31,13 @@ PROJECT_LEAD_FIELDS = ('project_lead', 'project_lead_orcid', 'project_lead_email
                        'project_lead_username')
 
 
-class ProjectOperations(OwnershipMixin, AccessControlMixin, BaseResource):
+class ProjectOperations(SettingsMixin, OwnershipMixin, AccessControlMixin, BaseResource):
     """Project-related API operations.
 
     Access via: client.projects.get(), client.projects.list(), etc.
     """
+
+    _settings_collection = 'projects'
 
     def get(self, project_ref: Optional[str] = None,
             include_metadata: bool = False,
@@ -434,8 +436,10 @@ class ProjectOperations(OwnershipMixin, AccessControlMixin, BaseResource):
         to all authenticated users — supports project discovery ahead of
         request_join().
 
-        Matches against both title and project_id. Results never include
-        lead or scientific_metadata, regardless of membership.
+        Matches against both title and project_id. Results have the
+        list() shape, with lead as the lead's public profile (no email) and
+        scientific_metadata and members always null, even for members; read
+        a project with get() for those.
 
         Args:
             q: Search term (min 3 chars). Typo-tolerant.
