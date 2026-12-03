@@ -219,7 +219,7 @@ Most user-management commands require administrator permissions.
 | `user edit USER` | Edit a user record interactively |
 | `user set-role USER ROLE` | Change a human user's platform role (`none`, `contributor`, `admin`); human platform admins only |
 | `user list-keys USER [--inactive]` | List a user's API keys, never the keys themselves; admin only |
-| `user create-key USER NAME [--expires DATE \| --never-expires]` | Create an API key for a user and show it once; their other keys keep working; admin only, needs a recent browser sign-in |
+| `user create-key USER NAME [--expires DATE \| --never-expires]` | Create an API key for a user and show it once; admin only, needs a recent browser sign-in |
 | `user revoke-keys USER [--key ID] [--yes]` | Revoke every API key held by a user, or one with `--key`; admin only |
 | `user approve USER` | Let in an account waiting for approval; admin only |
 | `user reject USER [--yes]` | Delete an account waiting for approval, freeing its username and login; admin only |

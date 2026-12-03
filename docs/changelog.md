@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Stores, settings, and restoring deleted files need Crucible API 4.1.0; keys that never expire and creating keys for others need 4.2.0; metadata ETags and pipeline status need 4.3.0.
+New features need Crucible API 4.3.0.
 
 ### Added
 
@@ -11,15 +11,14 @@ Stores, settings, and restoring deleted files need Crucible API 4.1.0; keys that
 - Restoring deleted files: `files.list_deleted()`, `files.restore()`, and `files.purge()`, and `file deleted`, `file restore`, and `file purge`.
 - API keys that never expire: `never_expires=True` on `account.create_api_key()` and `--never-expires` on `account keys create`.
 - Administrators create a key for another account with `users.create_api_key()` and `user create-key`.
-- `get_scientific_metadata()`, `update_scientific_metadata()`, and `replace_scientific_metadata()` return the metadata `etag` and accept `etag=` to refuse a write when the metadata changed since it was read.
+- Metadata ETags: `get_scientific_metadata()`, `update_scientific_metadata()`, and `replace_scientific_metadata()` return `etag` and accept `etag=` to refuse a write when the metadata changed since it was read.
 - `postprocess` shows a run's warnings, such as no running worker offering the pipeline, and runs carry `warnings`, `published_at`, and `parameters_schema_hash`.
 - `dataset pipelines` shows each pipeline's deployments, whether a worker offering it runs, and when one was last seen.
 
 ### Changed
 
-- `update_scientific_metadata()` and `update --metadata` merge nested objects key by key with Crucible API 4.3.0, so they no longer remove nested keys; remove keys with `overwrite=True` or `--overwrite`.
+- `update_scientific_metadata()` and `update --metadata` keep nested keys they do not name, as the API now merges nested objects; remove keys with `overwrite=True` or `--overwrite`.
 - The `edit` commands refuse to save scientific metadata that someone changed while the editor was open.
-- `get_scientific_metadata()` returns `{unique_id, scientific_metadata, etag}`; the docs showed the bare metadata.
 - Locally generated MFIDs use `mfid` 2.0 (final RFC 9562 UUIDv7), like the API.
 - A file counts as stored (downloadable, replaceable, ingestible) when it has a `store_id`, so files in S3-compatible stores, whose `storage_backend` is `s3`, work like GCS ones; `add_remote_file()` refuses both store types as catalog labels.
 - `file delete` no longer says a deletion cannot be undone: the server keeps the content for a grace period.

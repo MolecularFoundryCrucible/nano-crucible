@@ -209,7 +209,7 @@ class UserOperations(BaseResource):
 
         Their other keys keep working, so a key can be replaced without
         downtime. Needs a recent browser sign-in, not an API key (403
-        hub_session_required), and Crucible API 4.2.0 or later.
+        hub_session_required).
 
         Args:
             user_ref: Canonical user ORCID, MFID, or username

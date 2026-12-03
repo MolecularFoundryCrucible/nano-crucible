@@ -494,7 +494,7 @@ class BaseResource:
             dict: {'unique_id': str, 'scientific_metadata': dict, 'etag': str}.
                 Pass etag to update_scientific_metadata() or
                 replace_scientific_metadata() to refuse the write if the
-                metadata changed since; it is None from APIs before 4.3.0.
+                metadata changed since.
         """
         return self._metadata_request(lambda **kw: self._request(
             'get', f'/resources/{self._resource_mfid(resource_mfid)}/metadata', **kw))
@@ -529,8 +529,7 @@ class BaseResource:
                                    overwrite: bool = False, etag: Optional[str] = None) -> dict:
         """Merge into, or replace, a resource's scientific metadata. Requires editor access.
 
-        A merge combines objects key by key at every depth (Crucible API 4.3.0
-        and later; older APIs merge top-level keys only), so nested keys not
+        A merge combines objects key by key at every depth, so nested keys not
         named are kept. Any other value, a list or None included, replaces the
         stored value; None stores null and does not remove the key. To remove
         keys, replace the whole document with overwrite=True.

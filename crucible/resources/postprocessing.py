@@ -28,11 +28,11 @@ class PostprocessingOperations(BaseResource):
         """List the pipelines that can postprocess a dataset.
 
         Returns:
-            List[Dict]: Pipeline records with name, description, and the JSON
-                schema of the parameters each accepts. From Crucible API 4.3.0
-                also deployments (the worker deployments that declare it),
-                running (whether a worker offering it runs now; runs are
-                queued either way), and last_seen_at.
+            List[Dict]: Pipeline records with name, description, the JSON
+                schema of the parameters each accepts, deployments (the worker
+                deployments that declare it), running (whether a worker
+                offering it runs now; runs are queued either way), and
+                last_seen_at.
         """
         raw = self._request('get', '/pipelines')
         return [Pipeline(**p).model_dump() for p in raw]

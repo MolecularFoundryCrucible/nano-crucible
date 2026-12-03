@@ -28,7 +28,7 @@ client.datasets.update_scientific_metadata(
 )
 ```
 
-With Crucible API 4.3.0 and later, a merge combines nested objects key by key, so `{"stage": {"x_mm": 1.5}}` changes `stage.x_mm` and keeps the other keys under `stage`. Any other value, a list or `None` included, replaces the stored one; `None` stores null and does not remove the key. To remove keys, replace the whole document.
+A merge combines nested objects key by key, so `{"stage": {"x_mm": 1.5}}` changes `stage.x_mm` and keeps the other keys under `stage`. Any other value, a list or `None` included, replaces the stored one; `None` stores null and does not remove the key. To remove keys, replace the whole document.
 
 To replace all existing metadata entirely, use `replace_scientific_metadata()`:
 
@@ -47,7 +47,7 @@ print(meta["scientific_metadata"])
 # {'temperature_K': 300, 'pressure_bar': 1.013, ...}
 ```
 
-To make sure nobody changed the metadata between reading and writing it, pass the `etag` you read; the write then fails with 412 `etag_mismatch` instead of overwriting the other change (Crucible API 4.3.0 and later):
+To make sure nobody changed the metadata between reading and writing it, pass the `etag` you read; the write then fails with 412 `etag_mismatch` instead of overwriting the other change:
 
 ```python
 meta = client.datasets.get_scientific_metadata(dataset_mfid)
@@ -76,10 +76,7 @@ The search is ranked and operates across all key names and string values in the 
 ## CLI
 
 ```bash
-# Attach or replace scientific metadata from a JSON string
-crucible dataset update DATASET_MFID --metadata '{"temperature_K": 300}'
-
-# Merge new keys into existing metadata (keeps untouched keys)
+# Merge keys into the existing metadata (a JSON string or a .json file)
 crucible dataset update DATASET_MFID --metadata '{"pressure_bar": 1.0}'
 
 # Replace all metadata (overwrites everything)

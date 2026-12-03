@@ -95,8 +95,7 @@ class AccountOperations(BaseResource):
                 it (1 to 100 characters).
             expires_at: When the key stops working, at most a year away; a
                 year when omitted. A datetime should be timezone-aware.
-            never_expires: The key works until it is revoked (Crucible API
-                4.2.0 and later); not with expires_at.
+            never_expires: The key works until it is revoked; not with expires_at.
 
         Returns:
             Dict: ApiKeyCreated. api_key holds the key and is returned only
