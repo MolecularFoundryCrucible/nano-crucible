@@ -4,7 +4,7 @@
 Pydantic models for Crucible API request and response objects.
 """
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AliasChoices, AliasPath, BaseModel, ConfigDict, Field
 from typing import Dict, List, Literal, Optional, Union
 
 # Base model
@@ -119,7 +119,8 @@ class Sample(CrucibleResource):
     owner_orcid: Optional[str] = None
     owner: Optional[Union[str, PublicUser]] = None
     project_id: Optional[str] = None
-    project_mfid: Optional[str] = None
+    project_mfid: Optional[str] = Field(
+        default=None, validation_alias=AliasChoices('project_mfid', AliasPath('project', 'unique_id')))
     project: Optional[ProjectReference] = None
     project_relation: Optional[Literal['assigned', 'shared']] = None
     description: Optional[str] = None
@@ -135,10 +136,12 @@ class Dataset(CrucibleResource):
     owner_orcid: Optional[str] = None
     owner: Optional[Union[str, PublicUser]] = None
     project_id: Optional[str] = None
-    project_mfid: Optional[str] = None
+    project_mfid: Optional[str] = Field(
+        default=None, validation_alias=AliasChoices('project_mfid', AliasPath('project', 'unique_id')))
     instrument_name: Optional[str] = None
     instrument_id: Optional[str] = None
-    instrument_mfid: Optional[str] = None
+    instrument_mfid: Optional[str] = Field(
+        default=None, validation_alias=AliasChoices('instrument_mfid', AliasPath('instrument', 'unique_id')))
     instrument: Optional[InstrumentReference] = None
     project: Optional[ProjectReference] = None
     project_relation: Optional[Literal['assigned', 'shared']] = None
@@ -217,9 +220,11 @@ class AccessGrant(BaseModel):
     '''One principal's access to a resource (GET/PUT /resources/{mfid}/access/...).'''
 
     principal_id: str
-    principal_type: Literal[
-        'user', 'service_account', 'project', 'instrument', 'public', 'system', 'unknown'
-    ]
+    # str too, so a principal type added by a newer API does not fail the whole listing.
+    principal_type: Union[Literal[
+        'user', 'service_account', 'project', 'instrument', 'instrument_members',
+        'public', 'system', 'unknown'
+    ], str]
     permission: Literal['viewer', 'contributor', 'editor', 'admin', 'owner']
     slug: Optional[str] = None
     display_name: Optional[str] = None
@@ -290,6 +295,7 @@ class AssociatedFile(BaseModel):
     access_note: Optional[str] = None
     size: Optional[int] = None
     sha256_hash: Optional[str] = None
+    store_id: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True, extra='allow')
 
@@ -348,7 +354,6 @@ class ApiKeyInfo(BaseModel):
     last_used_at: Optional[str] = None
     expires_at: Optional[str] = None
     revoked_at: Optional[str] = None
-    older_routes: Optional[bool] = None
 
     model_config = ConfigDict(from_attributes=True, extra='allow')
 
@@ -461,12 +466,41 @@ class JoinRequest(BaseModel):
     model_config = ConfigDict(from_attributes=True, populate_by_name=True, extra='allow')
 
 
+class Store(BaseModel):
+    '''A store the server can keep uploaded files in.'''
+
+    id: str
+    display_name: Optional[str] = None
+    description: Optional[str] = None
+    default: bool = False
+
+    model_config = ConfigDict(from_attributes=True, extra='allow')
+
+
+class DeletedFile(BaseModel):
+    '''A deleted file whose content is kept and can be restored until restorable_until.'''
+
+    file_mfid: str
+    dataset_mfid: Optional[str] = None
+    filename: Optional[str] = None
+    size: Optional[int] = None
+    sha256_hash: Optional[str] = None
+    store_id: Optional[str] = None
+    deleted_at: Optional[str] = None
+    restorable_until: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True, extra='allow')
+
+
 class Pipeline(BaseModel):
     '''A postprocessing pipeline that can run on a dataset.'''
 
     name: Optional[str] = None
     description: Optional[str] = None
     parameters_schema: Optional[Dict] = None
+    deployments: Optional[List[str]] = None
+    running: Optional[bool] = None
+    last_seen_at: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True, extra='allow')
 
@@ -484,6 +518,9 @@ class PostprocessingRun(BaseModel):
     requested_at: Optional[str] = None
     started_at: Optional[str] = None
     finished_at: Optional[str] = None
+    published_at: Optional[str] = None
+    parameters_schema_hash: Optional[str] = None
+    warnings: Optional[List[Dict]] = None  # [{code: "no_live_worker" | "queue_deferred", message}]
 
     model_config = ConfigDict(from_attributes=True, extra='allow')
 

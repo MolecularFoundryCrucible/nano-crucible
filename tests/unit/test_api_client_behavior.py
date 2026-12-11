@@ -120,3 +120,23 @@ def test_cli_errors_show_the_request_id(capsys):
 
     assert data['request_id'] == 'req-9'
     assert 'Request ID: req-9' in capsys.readouterr().err
+
+
+def test_metadata_write_sends_if_match_and_returns_the_new_etag():
+    from crucible.resources.datasets import DatasetOperations
+
+    client = MagicMock()
+
+    def request(method, endpoint, response_headers=None, **kwargs):
+        response_headers.update({'etag': '"v2"'})
+        return {'unique_id': '0tkn2knjast3h0008nyq9zps2c', 'scientific_metadata': {'a': 1}}
+
+    client._request.side_effect = request
+    result = DatasetOperations(client).update_scientific_metadata(
+        '0tkn2knjast3h0008nyq9zps2c', {'a': 1}, overwrite=True, etag='"v1"')
+
+    method, endpoint = client._request.call_args.args
+    assert (method, endpoint) == ('post', '/resources/0tkn2knjast3h0008nyq9zps2c/metadata')
+    assert client._request.call_args.kwargs['headers'] == {'If-Match': '"v1"'}
+    assert client._request.call_args.kwargs['params'] == {'overwrite': True}
+    assert result['etag'] == '"v2"'

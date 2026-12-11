@@ -99,7 +99,7 @@ def _principal_link(grant):
         return term.navigation_link(principal_id, user_explorer_url(principal_id))
     if grant.principal_type == 'project' and grant.slug:
         return term.identifier_link(principal_id, project_explorer_url(grant.slug))
-    if grant.principal_type == 'instrument':
+    if grant.principal_type in ('instrument', 'instrument_members'):
         return term.identifier_link(principal_id, instrument_explorer_url(principal_id))
     return term.cyan(principal_id)
 
