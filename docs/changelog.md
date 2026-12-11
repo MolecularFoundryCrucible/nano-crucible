@@ -32,6 +32,7 @@ New features need Crucible API 4.3.0.
 
 ### Fixed
 
+- Dataset and sample records read from the API fill `project_mfid` and `instrument_mfid` from their `project` and `instrument` references instead of leaving them `None`.
 - `user get`, `service-account get`, `account verify`, and key lists show an API key that never expires as expiring "never" instead of "-".
 - `list_access()` reads an instrument's members group (`instrument_members`) and principal types added by newer APIs instead of failing the whole listing.
 - `get_settings()` returns the settings ETag when the server or a proxy sends the header in lowercase.

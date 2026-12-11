@@ -4,7 +4,7 @@
 Pydantic models for Crucible API request and response objects.
 """
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AliasChoices, AliasPath, BaseModel, ConfigDict, Field
 from typing import Dict, List, Literal, Optional, Union
 
 # Base model
@@ -119,7 +119,8 @@ class Sample(CrucibleResource):
     owner_orcid: Optional[str] = None
     owner: Optional[Union[str, PublicUser]] = None
     project_id: Optional[str] = None
-    project_mfid: Optional[str] = None
+    project_mfid: Optional[str] = Field(
+        default=None, validation_alias=AliasChoices('project_mfid', AliasPath('project', 'unique_id')))
     project: Optional[ProjectReference] = None
     project_relation: Optional[Literal['assigned', 'shared']] = None
     description: Optional[str] = None
@@ -135,10 +136,12 @@ class Dataset(CrucibleResource):
     owner_orcid: Optional[str] = None
     owner: Optional[Union[str, PublicUser]] = None
     project_id: Optional[str] = None
-    project_mfid: Optional[str] = None
+    project_mfid: Optional[str] = Field(
+        default=None, validation_alias=AliasChoices('project_mfid', AliasPath('project', 'unique_id')))
     instrument_name: Optional[str] = None
     instrument_id: Optional[str] = None
-    instrument_mfid: Optional[str] = None
+    instrument_mfid: Optional[str] = Field(
+        default=None, validation_alias=AliasChoices('instrument_mfid', AliasPath('instrument', 'unique_id')))
     instrument: Optional[InstrumentReference] = None
     project: Optional[ProjectReference] = None
     project_relation: Optional[Literal['assigned', 'shared']] = None
