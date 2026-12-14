@@ -507,3 +507,15 @@ def test_replace_with_identical_content_uploads_nothing(source, storage):
 
 
 
+
+
+@pytest.mark.parametrize('client_store, store_id, expected', [
+    (None, None, None), ('nersc', None, 'nersc'), ('nersc', 'main', 'main')])
+def test_upload_names_the_chosen_store(source, storage, client_store, store_id, expected):
+    api = FakeApi()
+    api.upload_store = client_store
+
+    dispatch.upload_file_gcs(api, DSID, source, store_id=store_id)
+
+    initiate = next(kw for m, path, kw in api.calls if path.endswith('/initiate'))
+    assert initiate['json'].get('store_id') == expected

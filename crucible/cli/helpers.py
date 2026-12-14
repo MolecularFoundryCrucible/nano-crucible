@@ -161,6 +161,16 @@ def _error_hint(error_type, status, details):
     if status == 409 and any(item.get('code') == 'storage_location_invalid' for item in details):
         return ("The server will not serve this file because its stored location is not "
                 "valid. Ask a Crucible administrator to check the file record.")
+    codes = {item.get('code') for item in details}
+    if status == 412 and 'etag_mismatch' in codes:
+        return "Someone changed the record since it was read; run the command again to start from the current version."
+    if status == 503 and 'store_unavailable' in codes:
+        return ("The file's metadata is intact, but its content cannot be served, replaced, or "
+                "restored until a Crucible administrator configures its store on this server.")
+    if status == 409 and 'replace_in_progress' in codes:
+        return "Another upload is replacing this file; try again once it finishes."
+    if status == 422 and ('unknown_store' in codes or 'unknown_store' in messages):
+        return "`crucible stores` lists the stores this server has."
     if status == 422 and ('assigned by the upload API' in messages
                           or 'determined by the stored object' in messages):
         return ("For GCS files, the storage path, size, and checksum are set by the upload "
@@ -448,6 +458,11 @@ def add_upload_arguments(parser) -> None:
         help='Upload without requesting ingestion; request it later with '
              '"crucible file request-ingestion FILE_MFID"'
     )
+    parser.add_argument(
+        '--store', metavar='STORE_ID', default=None,
+        help='Store to upload new files to (see "crucible stores"); by default the '
+             "project's, then the instrument's, then the server's default store"
+    )
 
 
 class upload_session:
@@ -462,10 +477,11 @@ class upload_session:
             'upload_progress': UploadProgress(),
             'request_ingestion': not getattr(args, 'no_ingest', False),
             'replace_existing': getattr(args, 'replace', False),
+            'upload_store': getattr(args, 'store', None),
         }
 
     _DEFAULTS = {'upload_progress': None, 'request_ingestion': True,
-                 'replace_existing': False}
+                 'replace_existing': False, 'upload_store': None}
 
     def __enter__(self):
         self.saved = {name: getattr(self.client, name, self._DEFAULTS[name])

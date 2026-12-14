@@ -136,6 +136,16 @@ class TestListAccess:
         assert result[0].principal_type == 'user'
         assert result[0].permission == 'viewer'
 
+    def test_accepts_instrument_members_and_future_principal_types(self, dataset_ops):
+        dataset_ops._request = MagicMock(return_value=[
+            {'principal_id': 'inst-1', 'principal_type': 'instrument_members', 'permission': 'viewer'},
+            {'principal_id': 'x-1', 'principal_type': 'some_future_type', 'permission': 'viewer'},
+        ])
+
+        result = dataset_ops.list_access('ds-1')
+
+        assert [g.principal_type for g in result] == ['instrument_members', 'some_future_type']
+
 
 class TestSetAccess:
     def test_sends_correct_route_and_body(self, dataset_ops):

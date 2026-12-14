@@ -14,7 +14,7 @@ from crucible.resources.users import UserOperations
 USER_MFID = '0tkvpezyz1zzf00076nahf85j4'
 KEY = {'id': 12, 'name': 'laptop', 'last4': 'a1b2', 'status': 'active',
        'created_at': '2026-11-01T10:00:00Z', 'last_used_at': None,
-       'expires_at': '2027-11-01T10:00:00Z', 'revoked_at': None, 'older_routes': False}
+       'expires_at': '2027-11-01T10:00:00Z', 'revoked_at': None}
 
 
 def make_account(response=None):
@@ -49,6 +49,27 @@ def test_create_api_key_omits_expiry_by_default():
     operations.create_api_key('laptop')
 
     assert operations._request.call_args.kwargs['json'] == {'name': 'laptop'}
+
+
+def test_create_api_key_that_never_expires_cannot_also_have_an_expiry():
+    operations = make_account({**KEY, 'expires_at': None, 'api_key': 'crucible_secret'})
+
+    operations.create_api_key('pipeline', never_expires=True)
+
+    assert operations._request.call_args.kwargs['json'] == {'name': 'pipeline', 'never_expires': True}
+    with pytest.raises(ValueError):
+        operations.create_api_key('pipeline', expires_at='2027-06-30', never_expires=True)
+
+
+def test_admin_creates_a_key_for_another_account_elevated():
+    operations = make_users({**KEY, 'api_key': 'crucible_secret'})
+
+    created = operations.create_api_key(USER_MFID, 'rotation')
+
+    operations._request.assert_called_once_with(
+        'post', f'/users/{USER_MFID}/apikeys', json={'name': 'rotation'},
+        retry=False, log_body=False, privilege_mode='elevated')
+    assert created['api_key'] == 'crucible_secret'
 
 
 def test_list_api_keys_pages_within_the_route_cap():
@@ -128,7 +149,7 @@ def test_keys_create_reads_a_naive_expiry_as_utc(monkeypatch, capsys):
     args.func(args)
 
     client.account.create_api_key.assert_called_once_with(
-        'laptop', expires_at=datetime(2027, 6, 30, tzinfo=timezone.utc))
+        'laptop', expires_at=datetime(2027, 6, 30, tzinfo=timezone.utc), never_expires=False)
     out = capsys.readouterr().out
     assert 'crucible_secret' in out
     assert 'not shown again' in out

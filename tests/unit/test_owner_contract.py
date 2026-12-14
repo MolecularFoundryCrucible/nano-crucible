@@ -495,3 +495,16 @@ def test_metadata_search_filters_by_owner_ref():
         'q': 'perovskite', 'limit': 20, 'owner_ref': ['alice', 'bob']}
     operations.search_metadata('perovskite')
     assert 'owner_ref' not in operations._request.call_args.kwargs['params']
+
+
+def test_read_records_carry_project_and_instrument_mfids_from_their_references():
+    from crucible.models import Dataset, Sample
+
+    project = {'unique_id': 'proj-mfid', 'project_id': 'my-project'}
+    dataset = Dataset.model_validate({
+        'unique_id': 'ds-mfid', 'project': project,
+        'instrument': {'unique_id': 'inst-mfid', 'instrument_name': 'TEM'}})
+    sample = Sample.model_validate({'unique_id': 'smp-mfid', 'project': project})
+
+    assert (dataset.project_mfid, dataset.instrument_mfid) == ('proj-mfid', 'inst-mfid')
+    assert sample.project_mfid == 'proj-mfid'

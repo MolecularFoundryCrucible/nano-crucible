@@ -39,7 +39,7 @@ Running `crucible` without a command starts the interactive shell. See the [CLI 
 - API errors add a next step where one applies: `crucible login` or `crucible config init` for a rejected key or sign-in, `crucible whoami` for missing permissions, `read_timeout` for slow responses.
 - With `--json`, the hint appears as `error.hint`.
 
-`--json` is available for dataset, sample, project, and instrument `list`, `get`, `search`, and `search-metadata`; dataset `list-parents`, `list-children`, `list-samples`, `list-files`, `list-keywords`, and `facets`; sample `list-parents`, `list-children`, `list-datasets`, and `facets`; project and instrument `list-users`; user `get`, `list`, `search`, `list-datasets`, `list-projects`, `list-access-groups`, `list-keys`, `approve`, and `set-role`; service-account `get`, `show`, `list`, `set-role`, and `list-access-groups`; file, ingestion, `ag`, and deletion `list` and `get`; `ag mine`, `deletion list-deleted` and `get-deleted`, `file ingestion`, and `ingestion list-ingestors`; account `show`, `keys list`, and `keys create`; `print barcode`; and `whoami` and `status`. List and search commands return arrays, while single-record commands, `facets`, `whoami`, and `status` return objects. `dataset list-files` adds each file's signed `download_url`. The generic `get` command uses `-o json` (`--output json`) instead.
+`--json` is available for dataset, sample, project, and instrument `list`, `get`, `search`, and `search-metadata`; dataset `list-parents`, `list-children`, `list-samples`, `list-files`, `list-keywords`, and `facets`; sample `list-parents`, `list-children`, `list-datasets`, and `facets`; project and instrument `list-users`; user `get`, `list`, `search`, `list-datasets`, `list-projects`, `list-access-groups`, `list-keys`, `create-key`, `approve`, and `set-role`; service-account `get`, `show`, `list`, `set-role`, and `list-access-groups`; file, ingestion, `ag`, and deletion `list` and `get`; `ag mine`, `deletion list-deleted` and `get-deleted`, `file ingestion`, and `ingestion list-ingestors`; account `show`, `keys list`, and `keys create`; `print barcode`; and `whoami` and `status`. List and search commands return arrays, while single-record commands, `facets`, `whoami`, and `status` return objects. `dataset list-files` adds each file's signed `download_url`. The generic `get` command uses `-o json` (`--output json`) instead.
 
 ## Dataset commands
 
@@ -105,6 +105,7 @@ Dataset creation accepts `--project-id` or `--project-mfid` and `--instrument-id
 - `--no-ingest` uploads without requesting ingestion; request it later with `crucible file request-ingestion FILE_MFID`. It cannot be combined with `--wait` or `--ingestor`.
 - When a file exists with different content, both commands ask whether to replace it on a terminal. `--replace` replaces without asking; scripts without it fail.
 - `--ingestor` completes from the ingestion classes the API offers, cached for a day.
+- `--store STORE_ID` uploads new files to that store (see `crucible stores`); by default the project's `default_store_id`, then the instrument's, then the server's default store.
 
 Use `dataset list --project-id PROJECT --project-scope shared` to show resources shared with a project but assigned elsewhere or unassigned. Use `--project-scope all` to combine assigned and shared resources. `--project-mfid` accepts the canonical project MFID instead of a project ID. The interactive shell completes both identifiers through project search. Human-readable scoped results include the resource's actual project and its `assigned` or `shared` relation.
 
@@ -166,6 +167,7 @@ Sample creation accepts `--project-id` or `--project-mfid`, including both when 
 | `project access ...` | List, grant, or revoke direct access entries |
 | `project set-public ID` | Make a project publicly viewable |
 | `project set-private ID` | Remove public access from a project |
+| `project settings ID [--set KEY=VALUE] [--unset KEY] [--store STORE_ID]` | Show a project's settings, or change them (admin); `--store` sets `default_store_id` |
 
 `project add-user` and `project update-user-role` require editor or above and accept `viewer`, `contributor`, `editor`, or `admin`. The target member's current role and requested role must both be below the caller's role. Editors can manage viewers and contributors, admins can also manage editors, and owners can also manage admins. Platform administrators retain their bypass. Use `project transfer-ownership` to change ownership.
 
@@ -198,6 +200,7 @@ The `access grant` commands accept `viewer`, `contributor`, `editor`, or `admin`
 | `instrument access list INSTRUMENT` | List direct access entries |
 | `instrument set-public MFID` | Make an instrument publicly viewable |
 | `instrument set-private MFID` | Remove public access from an instrument |
+| `instrument settings INSTRUMENT [--set KEY=VALUE] [--unset KEY] [--store STORE_ID]` | Show an instrument's settings, or change them (admin); `--store` sets `default_store_id` |
 
 
 Instrument commands accept an MFID or the instrument slug, which ignores case. Instrument members work like project members: every member reads the datasets assigned to the instrument, `editor` also edits its details, and `admin` also changes status, binds service accounts, and manages members. Admins cannot grant above their own role, and the owner changes only with `instrument transfer-ownership`. Service accounts are bound with `instrument bind-sa` rather than added. `add-user` and `update-user-role` check the instrument's `can_manage_access` capability before sending a change.
@@ -216,6 +219,7 @@ Most user-management commands require administrator permissions.
 | `user edit USER` | Edit a user record interactively |
 | `user set-role USER ROLE` | Change a human user's platform role (`none`, `contributor`, `admin`); human platform admins only |
 | `user list-keys USER [--inactive]` | List a user's API keys, never the keys themselves; admin only |
+| `user create-key USER NAME [--expires DATE \| --never-expires]` | Create an API key for a user and show it once; admin only, needs a recent browser sign-in |
 | `user revoke-keys USER [--key ID] [--yes]` | Revoke every API key held by a user, or one with `--key`; admin only |
 | `user approve USER` | Let in an account waiting for approval; admin only |
 | `user reject USER [--yes]` | Delete an account waiting for approval, freeing its username and login; admin only |
@@ -239,8 +243,11 @@ File commands operate on individual file MFIDs. Dataset-scoped file operations r
 | `file download ID` | Download one file |
 | `file ingestion ID` | Show ingestion requests for a file |
 | `file request-ingestion ID` | Request or repeat ingestion for a cataloged file |
-| `file replace FILE_MFID -i PATH [--ingestor CLASS] [--no-ingest] [--wait] [-y]` | Replace a file's content, keeping its MFID and filename; asks for confirmation unless `--yes` |
-| `file delete ID [--yes]` | Permanently delete a file after confirmation |
+| `file replace FILE_MFID -i PATH [--ingestor CLASS] [--no-ingest] [--wait] [--store STORE_ID] [-y]` | Replace a file's content, keeping its MFID and filename; asks for confirmation unless `--yes` |
+| `file delete ID [--yes]` | Delete a file after confirmation; its content is kept for the server's grace period |
+| `file deleted --dataset DATASET_MFID` | List a dataset's deleted files that can still be restored (dataset admin) |
+| `file restore FILE_MFID --dataset DATASET_MFID` | Restore a deleted file with its MFID, filename, and content (dataset admin) |
+| `file purge FILE_MFID --dataset DATASET_MFID [--yes]` | End a deleted file's grace period so it can no longer be restored (dataset admin) |
 
 ## Ingestion commands
 
@@ -295,7 +302,7 @@ These commands operate on the currently authenticated account and do not require
 | `account update` | Update profile fields |
 | `account edit` | Edit the current profile interactively |
 | `account keys list [--inactive]` | List your API keys, never the keys themselves |
-| `account keys create NAME [--expires DATE]` | Create an API key and show it once; needs a recent browser sign-in, not an API key |
+| `account keys create NAME [--expires DATE \| --never-expires]` | Create an API key and show it once; needs a recent browser sign-in, not an API key |
 | `account keys rename ID NAME` | Rename one of your API keys |
 | `account keys revoke ID [--yes]` | Revoke one of your API keys |
 | `account verify` | Check API-key validity and expiry |
@@ -348,6 +355,8 @@ The deletion-request workflow is separate from direct permanent deletion. Review
 
 Configuration values can come from environment variables, the platform-specific config file, or defaults. Avoid displaying `api_key` in shared terminals or logs.
 
+A sign-in from `crucible login` takes precedence over an `api_key` in the config file, so changing or removing `api_key` with `config set`, `unset`, `edit`, or `init` ends the sign-in to the configured API. Sign-ins are kept per API URL: pointing `api_url` at another API leaves the old sign-in for when you switch back, and moves it along when the API itself moved to the new address. A configured `api_key` is sent to whatever `api_url` names, so the command warns when you change the URL but keep the key. In the shell, a change that leaves no working credential returns to the signed-out prompt.
+
 `dataset delete`, `file delete`, and `cache clear` prompt before removing data. Use `--yes` only when the operation has already been explicitly approved, such as in a controlled noninteractive workflow.
 
 ## General utility commands
@@ -365,6 +374,7 @@ Configuration values can come from environment variables, the platform-specific 
 | `open [ID]` | Open the Crucible Hub, or a resource's Hub page, or print its URL |
 | `qr ID` | Print a terminal QR code for an MFID |
 | `print barcode PRINTER_ID MFID NAME` | Publish a barcode print job and wait for confirmation it printed; exits non-zero unless the printer confirms success |
+| `stores` | List the stores uploaded files can be kept in, marking the server's default |
 | `completion [SHELL]` | Generate and install completion for bash, zsh, fish, or tcsh |
 
 ## Renamed in 4.0.0

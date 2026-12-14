@@ -97,6 +97,7 @@ Examples:
     crucible account keys list
     crucible account keys list --inactive
     crucible account keys create laptop --expires 2027-06-30
+    crucible account keys create pipeline --never-expires
     crucible account keys rename 12 "cluster jobs"
     crucible account keys revoke 12
 """,
@@ -119,9 +120,7 @@ Examples:
                     'browser, the command signs you in again when needed.',
         formatter_class=term.ColorHelpFormatter)
     create.add_argument('name', metavar='NAME', help='What the key is for, such as a machine or script')
-    create.add_argument('--expires', metavar='DATE', default=None,
-                        help='Expiry date or time, at most a year away (default: a year); '
-                             'UTC unless a zone is given')
+    add_expiry_arguments(create)
     create.add_argument('--json', action='store_true', default=False, help='Output as JSON')
     create.set_defaults(func=_execute_keys_create)
 
@@ -158,7 +157,7 @@ def print_key_list(keys, title: str, args) -> None:
         key.get('status') or '-',
         term.fmt_ts(key.get('created_at')) or '-',
         term.fmt_ts(key.get('last_used_at')) or '-',
-        term.fmt_ts(key.get('revoked_at') or key.get('expires_at')) or '-',
+        term.fmt_ts(key.get('revoked_at') or key.get('expires_at')) or 'never',
     ) for key in keys]
     ends = 'Ended' if getattr(args, 'inactive', False) else 'Expires'
     term.table(rows, ['ID', 'Name', 'Key', 'Status', 'Created', 'Last used', ends],
@@ -189,22 +188,43 @@ def _execute_keys_list(args):
         fail("listing your API keys", e, args)
 
 
-def _execute_keys_create(args):
+def add_expiry_arguments(parser) -> None:
+    """Add the mutually exclusive --expires and --never-expires options of a key create command."""
+    expiry = parser.add_mutually_exclusive_group()
+    expiry.add_argument('--expires', metavar='DATE', default=None,
+                        help='Expiry date or time, at most a year away (default: a year); '
+                             'UTC unless a zone is given')
+    expiry.add_argument('--never-expires', action='store_true', default=False,
+                        help='The key works until it is revoked')
+
+
+def expiry_kwargs(args) -> dict:
+    """The create_api_key() expiry arguments for --expires and --never-expires."""
+    return {'expires_at': _parse_expiry(args.expires) if args.expires else None,
+            'never_expires': args.never_expires}
+
+
+def print_created_key(key, args) -> None:
+    """Print a key just created, which the API shows only once."""
     import json
+    if getattr(args, 'json', False):
+        print(json.dumps(key, indent=2, default=str))
+        return
+    _p = term.field_printer(9)
+    term.header("New API Key")
+    _p("ID", str(key.get('id')))
+    _p("Name", key.get('name'))
+    _p("Expires", term.fmt_ts(key.get('expires_at')) or 'never')
+    _p("Key", key.get('api_key'))
+
+
+def _execute_keys_create(args):
     from crucible.config import get_client
     try:
-        expires = _parse_expiry(args.expires) if args.expires else None
-        key = get_client().account.create_api_key(args.name, expires_at=expires)
-        if getattr(args, 'json', False):
-            print(json.dumps(key, indent=2, default=str))
-            return
-        _p = term.field_printer(9)
-        term.header("New API Key")
-        _p("ID", str(key.get('id')))
-        _p("Name", key.get('name'))
-        _p("Expires", term.fmt_ts(key.get('expires_at')))
-        _p("Key", key.get('api_key'))
-        print(f"  {term.dim('Store it now: it is not shown again. `crucible config set api_key` saves it.')}")
+        key = get_client().account.create_api_key(args.name, **expiry_kwargs(args))
+        print_created_key(key, args)
+        if not getattr(args, 'json', False):
+            print(f"  {term.dim('Store it now: it is not shown again. `crucible config set api_key` saves it.')}")
     except ValueError as e:
         logger.error(str(e))
         sys.exit(1)
@@ -261,7 +281,7 @@ def _execute_verify(args):
         valid = info.get('valid', False)
         _p("Valid",   term.green("yes") if valid else term.red("no"))
         _p("Created", term.fmt_ts(info.get('created_at')))
-        _p("Expires", term.fmt_ts(info.get('expires_at')))
+        _p("Expires", term.fmt_ts(info.get('expires_at')) or 'never')
         if info.get('last_used_at'):
             _p("Last used", term.fmt_ts(info.get('last_used_at')))
     except _req.exceptions.HTTPError as e:

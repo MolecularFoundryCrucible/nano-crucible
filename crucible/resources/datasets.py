@@ -332,16 +332,17 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
             files (list, optional): Files to attach. Each item is either a local
                 path (str) or an AssociatedFile describing a file that lives
                 elsewhere (Globus, NERSC, a shared filesystem, etc.).
-                - A str path is uploaded to GCS when upload_files=True (default),
+                - A str path is uploaded to a Crucible store when upload_files=True (default),
                   or cataloged without upload when upload_files=False: it is
                   hashed, named by its path relative to the deepest folder
                   holding all such paths, and recorded with its absolute path
                   and storage_backend='local' (see
                   AssociatedFile.from_local_files()).
                 - An AssociatedFile is always cataloged via add_remote_file() -
-                  it must set storage_backend to something other than 'gcs',
-                  since there's no local file to upload from a model description.
-            upload_files (bool): Whether str paths in `files` are uploaded to GCS
+                  it must set storage_backend to a location label other than
+                  the store types 'gcs' and 's3', since there's no local file to
+                  upload from a model description.
+            upload_files (bool): Whether str paths in `files` are uploaded to a store
                 (default: True) or just cataloged by their local path (False).
                 Only affects str items - AssociatedFile items are routed by
                 their own storage_backend regardless of this flag.
@@ -487,8 +488,9 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
 
         Returns:
             List[Dict]: File records (mfid, filename, storage_path, storage_backend,
-                access_note, size, sha256_hash, dataset_mfid). For a 'gcs' file,
-                storage_path is null until it has been ingested.
+                access_note, size, sha256_hash, dataset_mfid, store_id). For a stored
+                file (one with a store_id), storage_path is null until it has
+                been ingested.
         """
         raw = self._request('get', f'/datasets/{dataset_mfid}/files')
         return [self._client.files._parse(f) for f in raw]
@@ -707,9 +709,15 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
 
         Returns:
             Dict: The PostprocessingRun record (status "requested" for a new run).
+                warnings lists what stood in the way, though the run is queued
+                either way: no_live_worker (no worker offering the pipeline
+                runs, so the run waits for one) or queue_deferred (the message
+                queue did not take it yet; the server sends it again).
 
         Raises:
-            HTTPError 422: Unknown pipeline or invalid parameters.
+            HTTPError 422: Unknown pipeline (unknown_pipeline), invalid
+                parameters, or a dataset or sample named in them that the
+                caller cannot read (invalid_record_reference).
         """
         from ..models import PostprocessingRun
 
@@ -757,7 +765,8 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
                  skip_ingestion: bool = False,
                  upload_protocol: Optional[str] = None,
                  progress: Optional[Callable[[str, int, int], None]] = None,
-                 replace: bool = False) -> Dict:
+                 replace: bool = False,
+                 store_id: Optional[str] = None) -> Dict:
 
         """Upload a file to a dataset and request ingestion.
 
@@ -784,6 +793,11 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
                 content, replace that file's content (same MFID and filename)
                 instead of raising FileExistsWithDifferentContent. Also implied
                 by client.replace_existing.
+            store_id: Store to upload to (see client.storage.stores()). Defaults
+                to client.upload_store; when both are None the server uses the
+                project's default store, then the instrument's, then its own.
+                With replace, a replaced file's new content goes to this store
+                too; without a store it stays in the file's current one.
 
         Returns:
             Dict: {'associated_file': AssociatedFileRead, 'ingestion_request': IngestionRequest}
@@ -803,7 +817,8 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
                                                     file_path,
                                                     max_workers=max_workers,
                                                     progress=progress,
-                                                    replace=replace)
+                                                    replace=replace,
+                                                    store_id=store_id)
         file_record = self._client.files._parse(file_record)
 
         stored_filename = file_record.get('filename', filename)
@@ -827,8 +842,8 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
     @_removed_parameter('dsid', 'dataset_mfid')
     def add_remote_file(self, dataset_mfid: str, file: AssociatedFile,
                         replace: bool = False) -> Dict:
-        """Register a file that lives outside GCS (Globus, NERSC, a shared
-        filesystem path, etc.) without uploading it.
+        """Register a file that lives outside Crucible's stores (Globus, NERSC,
+        a shared filesystem path, etc.) without uploading it.
 
         Crucible only catalogs the pointer here; it never verifies the file
         exists or fetches bytes on your behalf. The filename is the file's
@@ -838,8 +853,9 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
 
         Args:
             dataset_mfid: Dataset MFID
-            file (AssociatedFile): Must have `storage_backend` set to something
-                other than 'gcs' (e.g. 'globus', 'local'), `size`, and
+            file (AssociatedFile): Must have `storage_backend` set to a location
+                label other than the store types 'gcs' and 's3' (e.g. 'globus',
+                'local'), `size`, and
                 `sha256_hash`. `filename` must be a canonical relative POSIX
                 path such as "freq_001/kpoints.json" (no leading, trailing, or
                 repeated "/", no "." or ".." components); the server does not
@@ -857,13 +873,16 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
 
         Raises:
             HTTPError 409: ``filename_exists`` without replace, or
-                ``storage_backend_class_change`` when replacing a GCS file.
-            HTTPError 422: The filename is not a canonical relative path.
+                ``storage_backend_class_change`` when replacing a stored file.
+            HTTPError 422: The filename is not a canonical relative path, or
+                ``stored_file_needs_upload`` for a store type as storage_backend.
         """
-        if not file.storage_backend or file.storage_backend == 'gcs':
+        from ..utils.io import STORE_TYPES
+        if not file.storage_backend or file.storage_backend in STORE_TYPES:
             raise ValueError(
-                "add_remote_file() requires storage_backend set to something other "
-                "than 'gcs' (e.g. 'globus'). Use add_file() to upload a local file to GCS."
+                "add_remote_file() requires storage_backend set to a location label "
+                f"other than {' or '.join(map(repr, STORE_TYPES))} (e.g. 'globus'). "
+                "Use add_file() to upload a local file to a Crucible store."
             )
         replace = replace or getattr(self._client, 'replace_existing', False)
 

@@ -54,6 +54,11 @@ class TestAddRemoteFile:
         with pytest.raises(ValueError):
             dataset_ops.add_remote_file('ds-1', af)
 
+    def test_rejects_s3_backend(self, dataset_ops):
+        af = AssociatedFile(filename='x.dat', storage_backend='s3')
+        with pytest.raises(ValueError):
+            dataset_ops.add_remote_file('ds-1', af)
+
     def test_rejects_missing_backend(self, dataset_ops):
         af = AssociatedFile(filename='x.dat', storage_backend=None)
         with pytest.raises(ValueError):
@@ -249,6 +254,14 @@ class TestFileDownloadNonGcs:
     def test_gcs_not_yet_ingested_still_raises_as_before(self, file_ops):
         file_ops.get = MagicMock(return_value={
             'mfid': 'mf-1', 'storage_backend': 'gcs', 'storage_path': None,
+        })
+
+        with pytest.raises(RuntimeError, match="not been ingested"):
+            file_ops.download('mf-1')
+
+    def test_file_in_an_s3_store_is_stored(self, file_ops):
+        file_ops.get = MagicMock(return_value={
+            'mfid': 'mf-1', 'storage_backend': 's3', 'store_id': 'minio', 'storage_path': None,
         })
 
         with pytest.raises(RuntimeError, match="not been ingested"):

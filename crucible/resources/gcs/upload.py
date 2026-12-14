@@ -20,7 +20,8 @@ logger = logging.getLogger(__name__)
 def upload_file_gcs(client, dsid: str, file_path: str,
                     max_workers: Optional[int] = None,
                     progress: Optional[Progress] = None,
-                    replace: bool = False) -> Tuple[Dict, bool]:
+                    replace: bool = False,
+                    store_id: Optional[str] = None) -> Tuple[Dict, bool]:
     """Upload a file to a dataset through the signed multipart flow.
 
     Args:
@@ -33,6 +34,8 @@ def upload_file_gcs(client, dsid: str, file_path: str,
                      defaults to client.upload_progress.
         replace:     Replace the content of an existing file with this
                      filename instead of failing.
+        store_id:    Store to upload to; defaults to client.upload_store, then
+                     the server's choice (project, instrument, server default).
 
     Returns:
         Tuple[Dict, bool]: (AssociatedFileRead record, was_existing).
@@ -43,7 +46,8 @@ def upload_file_gcs(client, dsid: str, file_path: str,
         client, dsid, file_path,
         max_workers=max_workers or client._config.upload_max_workers,
         progress=progress or getattr(client, 'upload_progress', None),
-        replace=replace)
+        replace=replace,
+        store_id=store_id or getattr(client, 'upload_store', None))
 
 
 @_removed("The legacy upload routes are gone; use upload_file_gcs().")

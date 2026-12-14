@@ -39,6 +39,8 @@ def _show_run(run):
         _p("Finished",  term.fmt_ts(run.get('finished_at')))
     if run.get('error'):
         _p("Error",     term.red(run['error']))
+    for warning in run.get('warnings') or []:
+        _p("Warning",   term.yellow(warning.get('message') or warning.get('code') or '-'))
 
 
 def _parse_parameters(args):
@@ -135,10 +137,12 @@ def _execute_pipelines(args):
         rows = []
         for p in pipelines:
             props = (p.get('parameters_schema') or {}).get('properties') or {}
+            running = {True: term.green('yes'), False: term.yellow('no')}.get(p.get('running'), '-')
             rows.append((p.get('name') or '-', p.get('description') or '-',
-                         ', '.join(props) or '-'))
-        term.table(rows, ['Pipeline', 'Description', 'Parameters'],
-                   max_widths=[24, 70, 30])
+                         ', '.join(props) or '-', ', '.join(p.get('deployments') or []) or '-',
+                         running, term.fmt_ts(p.get('last_seen_at')) or '-'))
+        term.table(rows, ['Pipeline', 'Description', 'Parameters', 'Deployments', 'Running', 'Last seen'],
+                   max_widths=[24, 44, 24, 24, 7, 20])
     except Exception as e:
         from .helpers import fail
         fail("", e, args)

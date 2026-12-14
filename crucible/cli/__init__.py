@@ -239,7 +239,7 @@ Examples:
     from . import (
         dataset, sample, project, instrument, user, file as file_cmd, ingestion,  # Resource commands
         service_account, access_group,
-        upload, completion, config as config_cmd, open as open_cmd, link, unlink, whoami, login, account, cache, download, get, edit, status, deletion, tree, cast, qr, printer  # Utility commands
+        upload, completion, config as config_cmd, open as open_cmd, link, unlink, whoami, login, account, cache, download, get, edit, status, deletion, tree, cast, qr, printer, stores  # Utility commands
     )
 
     # Register resource commands (new structure)
@@ -273,6 +273,7 @@ Examples:
     cast.register_subcommand(subparsers)
     qr.register_subcommand(subparsers)
     printer.register_subcommand(subparsers)
+    stores.register_subcommand(subparsers)
     _list_visible_commands_in_usage(parser)
 
     # Enable shell completion if argcomplete is available

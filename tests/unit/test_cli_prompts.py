@@ -222,7 +222,7 @@ def test_file_delete_cancellation_skips_client(monkeypatch, capsys):
 
     assert capsys.readouterr().out == 'Aborted.\n'
     confirm.assert_called_once_with(
-        'Delete file 0tf7evvtg5wb90005k1j97ak94? This cannot be undone.',
+        'Delete file 0tf7evvtg5wb90005k1j97ak94?',
         option='--yes',
     )
 

@@ -638,7 +638,7 @@ class CrucibleCompleter(Completer):
         # matches while typing is useful preview, not just identifier lookup.
         _USER_SUBS = {'get', 'update', 'edit',
                       'list-datasets', 'check-access', 'list-access-groups', 'list-projects',
-                      'set-role', 'list-keys', 'revoke-keys', 'search'}
+                      'set-role', 'list-keys', 'create-key', 'revoke-keys', 'search'}
         if words[1] not in _USER_SUBS:
             return False
         if trailing_space and len(words) == 2:
@@ -992,6 +992,8 @@ class CrucibleCompleter(Completer):
                 '-p': 'samples', '--parent': 'samples',
                 '-c': 'samples', '--child': 'samples',
             },
+            **{('file', name): {'-d': 'datasets', '--dataset': 'datasets'}
+               for name in ('deleted', 'restore', 'purge')},
         }.get((resource, subcommand), {})
         if subcommand in ('list', 'facets'):
             _ENTITY_FLAGS = {**_ENTITY_FLAGS,

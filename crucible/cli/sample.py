@@ -518,7 +518,7 @@ Examples:
 
 def _edit_sample(sid, client, debug=False):
     """Core edit logic for a sample — shared with the top-level 'crucible edit' command."""
-    sample = client.samples.get(sid, include_metadata=True)
+    sample = client.samples.get(sid)
     if sample is None:
         logger.error(f"Sample not found: {sid}")
         sys.exit(1)
@@ -526,7 +526,8 @@ def _edit_sample(sid, client, debug=False):
     from .schema import SAMPLE_FIELDS, ordered_dict
     valid_fields = set(_sample_updatable_fields())
     original_fields = ordered_dict(SAMPLE_FIELDS, sample, verbose=True, editable_only=True)
-    original_meta = sample.get('scientific_metadata') or {}
+    stored_meta = client.samples.get_scientific_metadata(sid)
+    original_meta = stored_meta.get('scientific_metadata') or {}
 
     original = dict(original_fields)
     original['scientific_metadata'] = original_meta
@@ -553,7 +554,8 @@ def _edit_sample(sid, client, debug=False):
         if field_changes:
             client.samples.update(sid, **field_changes)
         if meta_changed:
-            client.samples.update_scientific_metadata(sid, edited_meta, overwrite=True)
+            client.samples.update_scientific_metadata(sid, edited_meta, overwrite=True,
+                                                      etag=stored_meta.get('etag'))
 
         diff_updated = dict(field_changes)
         if meta_changed:

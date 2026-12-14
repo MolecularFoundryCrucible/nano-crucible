@@ -20,9 +20,10 @@ from .service_accounts import ServiceAccountOperations
 from .access_groups import AccessGroupOperations
 from .postprocessing import PostprocessingOperations
 from .printer import PrintOperations
+from .storage import StorageOperations
 
 __all__ = ['FileOperations', 'DatasetOperations', 'IngestionOperations',
            'SampleOperations', 'ProjectOperations',
            'UserOperations', 'InstrumentOperations', 'DeletionOperations', 'GraphOperations',
            'AccountOperations', 'ServiceAccountOperations', 'AccessGroupOperations',
-           'PostprocessingOperations', 'PrintOperations']
+           'PostprocessingOperations', 'PrintOperations', 'StorageOperations']

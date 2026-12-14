@@ -214,7 +214,7 @@ def test_dataset_file_labels_reserve_cyan_for_download_links(monkeypatch):
     })
     downloadable = dataset_cli._format_file_label({
         'name': 'result.dat',
-        'backend': 'gcs',
+        'backend': None,
         'ingested': True,
         'url': 'https://example.org/download',
     })

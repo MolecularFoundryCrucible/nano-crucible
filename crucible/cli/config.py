@@ -190,6 +190,46 @@ upload_chunk_size_mb) are ignored; `config show` lists any left in your file and
     parser.set_defaults(func=lambda args: parser.print_help())
 
 
+def credential_settings() -> dict:
+    """The settings that decide which credential the client uses, for apply_credential_change()."""
+    from crucible.config import config
+    return {'api_url': config.api_url.rstrip('/'), 'api_key': config._data.get('api_key'),
+            'key_from_env': config.source('api_key') == 'environment'}
+
+
+def apply_credential_change(before: dict, args=None) -> None:
+    """Bring the stored sign-in in line with a config change to api_url or api_key.
+
+    A sign-in outranks an API key from the config file, so a changed or removed
+    key ends the sign-in for the configured API. Sign-ins are kept per API URL,
+    so pointing at another API leaves the old one's sign-in for when you switch
+    back, except that a sign-in moves with an API that moved to a new address.
+    """
+    from crucible.config import config
+    from ..auth.session import carry_sign_in, sign_out
+    from ..auth.store import signed_in, store_for
+    from .helpers import show_warning
+
+    after = credential_settings()
+    url = after['api_url']
+    key_changed = before['api_key'] != after['api_key'] and not after['key_from_env']
+    if before['api_url'] != url:
+        carried = carry_sign_in(before['api_url'], url)
+        if carried:
+            term.success(f"Your sign-in moved with the API to {url}.", args)
+        elif after['api_key'] and not key_changed and not after['key_from_env']:
+            show_warning(f"An API key is still configured and will be sent to {url}; "
+                         f"unset it with `crucible config unset api_key` if it belongs to "
+                         f"{before['api_url']}.")
+    if key_changed:
+        entry = signed_in(url)
+        if entry is not None:
+            sign_out(url, store_for(entry))
+            config._client = None
+            then = 'commands now use the new API key' if after['api_key'] else 'you are signed out'
+            term.success(f"Ended the sign-in to {url}; {then}.", args)
+
+
 def cmd_init(args):
     """Interactive configuration wizard."""
     from crucible.config import create_config_file, config
@@ -257,6 +297,7 @@ def cmd_init(args):
         "Project ID", validator=lambda value: validate_slug(value, 'project'))
 
     # Create config file
+    before = credential_settings()
     try:
         created_path = create_config_file(
             api_key=api_key,
@@ -267,6 +308,7 @@ def cmd_init(args):
         )
         print()
         term.success(f"Configuration saved to: {created_path}", args)
+        apply_credential_change(before, args)
         print("\nYou can now use crucible commands!")
         print("Example: crucible dataset create -i input.lmp -t lammps --project-id my-project")
     except Exception as e:
@@ -465,16 +507,11 @@ def cmd_set(args):
     if key == 'auth_store' and value not in AUTH_STORES:
         logger.error(f"auth_store must be one of: {', '.join(AUTH_STORES)}.")
         sys.exit(1)
-    if key == 'api_url':
-        from crucible.config import config
-        previous = config.api_url
+    before = credential_settings()
     section, config_file = set_config_value(key, value)
     term.success(f"Set {key} = {value}  (in [{section}])", args)
     term.success(f"Saved to {config_file}", args)
-    if key == 'api_url':
-        from ..auth.session import carry_sign_in
-        if carry_sign_in(previous, value):
-            term.success(f"Your sign-in moved with the API to {value.rstrip('/')}.", args)
+    apply_credential_change(before, args)
 
 
 def unset_config_value(key):
@@ -514,6 +551,7 @@ def unset_config_value(key):
 
 def cmd_unset(args):
     """Remove a configuration override."""
+    before = credential_settings()
     removed, config_file, env_key = unset_config_value(args.key)
 
     if removed:
@@ -523,6 +561,7 @@ def cmd_unset(args):
 
     if env_key and os.environ.get(env_key) is not None:
         print(f"{env_key} remains active and takes precedence")
+    apply_credential_change(before, args)
 
 
 def cmd_path(args):
@@ -556,12 +595,14 @@ def cmd_edit(args):
     cmd = editor_command(editor)
     print(f"Opening {config_file} with {' '.join(cmd)}...")
 
+    before = credential_settings()
     try:
         edit_file(config_file, editor)
         print()
         term.success("Config file updated", args)
         config.reload()
         term.success("Configuration reloaded", args)
+        apply_credential_change(before, args)
     except subprocess.CalledProcessError as e:
         logger.error(f"Error editing file: {e}")
         sys.exit(1)

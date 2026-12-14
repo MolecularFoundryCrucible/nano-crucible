@@ -2,9 +2,9 @@
 
 ## Status
 
-MFID generation remains unchanged. Nano continues to depend on `mfid>=1.0.0`, and locally supplied or generated MFIDs remain supported. Migrating the generator to final RFC 9562 UUIDv7 is deferred because the API currently relies on the historical MFID lexical ordering for collection ordering and keyset pagination.
+Migrated. Crucible API 4.1.0 generates MFIDs with `mfid==2.0.0`, which implements final RFC 9562 UUIDv7 with no UUIDv4 fallback, and orders collections by creation time with MFIDs only as tie-breakers. Nano now depends on `mfid>=2.0.0`, so the MFIDs it generates locally for new datasets follow the same layout as the API's. Locally supplied MFIDs, and every historical MFID, remain valid.
 
-This assessment records the behavior behind nano-crucible issue [#14](https://github.com/MolecularFoundryCrucible/nano-crucible/issues/14). It does not authorize an MFID dependency or format change.
+The sections below record the assessment behind nano-crucible issue [#14](https://github.com/MolecularFoundryCrucible/nano-crucible/issues/14) that deferred the migration until the API stopped relying on MFID ordering.
 
 ## Current implementation
 
@@ -43,7 +43,7 @@ Chronological lexical ordering across the format boundary would not continue to 
 
 This matters to Crucible because the API currently orders dataset and sample collections by `unique_id DESC` and advances keyset pagination with `unique_id < cursor`. A direct generator migration would place newly generated final-RFC records after historical records instead of at the head of newest-first collections. Static cursor traversal would remain deterministic, but newest-first behavior and incremental consumers could fail.
 
-## Current decision
+## Decision at the time of issue #14
 
 - Do not change Nano's MFID dependency or generation format as part of issue #14.
 - Continue accepting locally supplied and locally generated complete MFIDs.

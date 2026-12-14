@@ -23,3 +23,5 @@ Access via `client.projects`.
         - set_public
         - set_private
         - transfer_ownership
+        - get_settings
+        - update_settings

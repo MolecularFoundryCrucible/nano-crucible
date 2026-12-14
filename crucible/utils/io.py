@@ -227,13 +227,30 @@ def data2thumbnail(image) -> str:
     )
 
 
-def gcs_object_parts(file_record: dict):
-    """Split a GCS record's storage_path into (bucket, dataset_mfid, object name).
+STORE_TYPES = ('gcs', 's3')
 
-    Works for any bucket. Returns None for records that are not on GCS, have
-    no storage path yet, or whose path is not bucket/dataset/object.
+
+def is_stored(file_record: dict) -> bool:
+    """Whether a file's content is kept in a Crucible store (downloadable,
+    replaceable, ingestible) rather than only cataloged where it lives.
+
+    A stored file has a store_id. Files stored before stores existed may lack
+    one, and then report a store type ('gcs' or 's3') as storage_backend,
+    which catalog-only records cannot use.
     """
-    if (file_record.get('storage_backend') or 'gcs') != 'gcs':
+    if file_record.get('store_id'):
+        return True
+    return (file_record.get('storage_backend') or 'gcs') in STORE_TYPES
+
+
+def gcs_object_parts(file_record: dict):
+    """Split a stored file's storage_path into (bucket, dataset_mfid, object name).
+
+    Works for any bucket and store type. Returns None for catalog-only
+    records, stored files with no storage path yet, or a path that is not
+    bucket/dataset/object.
+    """
+    if not is_stored(file_record):
         return None
     parts = (file_record.get('storage_path') or '').split('/', 2)
     if len(parts) < 3 or not all(parts):
@@ -244,7 +261,7 @@ def gcs_object_parts(file_record: dict):
 def storage_display_name(file_record: dict, dataset_mfid: Optional[str] = None) -> str:
     """Return the display filename for a file record.
 
-    GCS records are named by their ``filename``, which carries any relative
+    Stored files are named by their ``filename``, which carries any relative
     folders; the object path is a server detail that differs between upload
     flows. Legacy objects stored directly below the dataset folder keep their
     object path when it extends the filename with folders. Other records fall

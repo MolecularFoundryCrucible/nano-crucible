@@ -93,18 +93,20 @@ class FileOperations(BaseResource):
             str: Path of the downloaded file
 
         Raises:
-            RuntimeError: If the file has not been ingested yet, or if it's not
-                stored on GCS (Crucible cannot fetch it directly in that case).
+            RuntimeError: If the file has not been ingested yet, or if it is only
+                cataloged (Crucible cannot fetch it directly in that case).
         """
         import tempfile
+        from ..utils.io import is_stored
 
         file_record = self.get(file_mfid)
 
-        backend = file_record.get('storage_backend') or 'gcs'
-        if backend != 'gcs':
+        if not is_stored(file_record):
+            backend = file_record.get('storage_backend') or 'unknown'
             note = f"\nNote: {file_record['access_note']}" if file_record.get('access_note') else ""
             raise RuntimeError(
-                f"File {file_mfid} is stored on '{backend}', not GCS - Crucible can't fetch it directly.\n"
+                f"File {file_mfid} is cataloged on '{backend}', not kept in a Crucible store - "
+                f"Crucible can't fetch it directly.\n"
                 f"Location: {file_record.get('storage_path') or '(not set)'}{note}"
             )
 
@@ -193,12 +195,83 @@ class FileOperations(BaseResource):
 
     @_deprecated_parameter('file_id', 'file_mfid')
     def delete(self, file_mfid: str) -> None:
-        """Delete a file record by its MFID.
+        """Delete a file by its MFID.
+
+        A stored file's content is kept for the server's grace period, during
+        which a dataset admin can bring the file back with restore(); see
+        list_deleted().
 
         Args:
             file_mfid: File MFID (AssociatedFile mfid)
+
+        Raises:
+            HTTPError 409: ``replace_in_progress`` while a replacement of the
+                file is uploading; its ``upload_id`` is in the error detail.
         """
         self._request('delete', f'/files/{file_mfid}')
+
+    def list_deleted(self, dataset_mfid: str, limit: int = DEFAULT_LIMIT,
+                     offset: int = 0, cursor: Optional[str] = None) -> List[Dict]:
+        """List a dataset's deleted files that can still be restored, newest first.
+
+        Requires admin on the dataset.
+
+        Args:
+            dataset_mfid: Dataset MFID.
+            limit: Maximum number of results; None for all.
+            offset: Starting position in the full result set.
+            cursor: Continuation token from a previous result's next_cursor.
+
+        Returns:
+            List[Dict]: DeletedFile records (file_mfid, filename, size,
+                sha256_hash, store_id, deleted_at, restorable_until).
+        """
+        from ..models import DeletedFile
+        raw = self._paginate(f'/datasets/{dataset_mfid}/deleted_files', {}, limit=limit,
+                             offset=offset, cursor=cursor)
+        return ListResult.like(raw, [DeletedFile.model_validate(f).model_dump() for f in raw])
+
+    def restore(self, file_mfid: str, dataset_mfid: str) -> Dict:
+        """Restore a deleted file with its MFID, filename, content and ingestion requests.
+
+        Works until the file's restorable_until (see list_deleted()). Requires
+        admin on the dataset.
+
+        Args:
+            file_mfid: MFID of the deleted file.
+            dataset_mfid: MFID of the dataset it was deleted from.
+
+        Returns:
+            Dict: The restored file record.
+
+        Raises:
+            HTTPError 404: ``not_in_trash`` when no deleted file with this MFID
+                is kept for the dataset.
+            HTTPError 409: ``filename_exists`` when another file now has its
+                filename, ``version_expired`` once the grace period has ended
+                or the file was purged (until the next storage cleanup, after
+                which it is a 404), or another reason in the error code.
+            HTTPError 503: ``store_unavailable`` when the file's store is not
+                configured on the server.
+        """
+        return self._parse(self._request(
+            'post', f'/datasets/{dataset_mfid}/deleted_files/{file_mfid}/restore'))
+
+    def purge(self, file_mfid: str, dataset_mfid: str) -> None:
+        """End a deleted file's grace period now, so it can no longer be restored.
+
+        The server's next storage cleanup removes its content; until then,
+        purging it again succeeds. Requires admin on the dataset.
+
+        Args:
+            file_mfid: MFID of the deleted file.
+            dataset_mfid: MFID of the dataset it was deleted from.
+
+        Raises:
+            HTTPError 404: ``not_in_trash`` when no deleted file with this MFID
+                is kept for the dataset, including once cleanup has removed it.
+        """
+        self._request('delete', f'/datasets/{dataset_mfid}/deleted_files/{file_mfid}')
 
 
     @_deprecated_parameter('file_id', 'file_mfid')
@@ -213,9 +286,9 @@ class FileOperations(BaseResource):
             Dict: Updated file record.
 
         Raises:
-            HTTPError 409: ``filename_immutable`` when renaming a non-GCS file
-                (its filename is its identity), ``storage_backend_class_change``
-                when moving a record between GCS and non-GCS storage, or
+            HTTPError 409: ``filename_immutable`` when renaming a catalog-only
+                file (its filename is its identity), ``storage_backend_class_change``
+                when changing a stored file's storage_backend, or
                 ``filename_exists`` when renaming onto a filename already in
                 the dataset.
         """
@@ -228,8 +301,9 @@ class FileOperations(BaseResource):
                 wait_for_ingestion_response: bool = False,
                 skip_ingestion: bool = False,
                 max_workers: Optional[int] = None,
-                progress: Optional[Callable[[str, int, int], None]] = None) -> Dict:
-        """Replace a GCS file's content, keeping its MFID, filename, and metadata.
+                progress: Optional[Callable[[str, int, int], None]] = None,
+                store_id: Optional[str] = None) -> Dict:
+        """Replace a stored file's content, keeping its MFID, filename, and metadata.
 
         The new content uploads through the signed multipart flow and the
         record is repointed once it is verified; the file stays downloadable
@@ -250,6 +324,8 @@ class FileOperations(BaseResource):
             max_workers: Parts uploaded in parallel (default 8).
             progress: Called as progress(filename, bytes_done, total); defaults
                 to client.upload_progress.
+            store_id: Store to upload the new content to (see
+                client.storage.stores()); None keeps the file's current store.
 
         Returns:
             Dict: {'associated_file': the updated record, 'ingestion_request':
@@ -260,7 +336,8 @@ class FileOperations(BaseResource):
 
         record, unchanged = replace_file_signed_multipart(
             self._client, file_mfid, file_path, etag=etag, max_workers=max_workers,
-            progress=progress or getattr(self._client, 'upload_progress', None))
+            progress=progress or getattr(self._client, 'upload_progress', None),
+            store_id=store_id)
         record = self._parse(record)
         if unchanged:
             logger.info(f"{record.get('filename')} already holds this content, nothing replaced")
@@ -286,6 +363,8 @@ class FileOperations(BaseResource):
 
         Raises:
             HTTPError 404: File has not been ingested yet.
+            HTTPError 503: ``store_unavailable`` when the file's store is not
+                configured on the server (``store_id`` in the error detail).
         """
         params = {'disposition': disposition} if disposition else None
         result = self._request('get', f'/files/{file_mfid}/download_link', params=params)

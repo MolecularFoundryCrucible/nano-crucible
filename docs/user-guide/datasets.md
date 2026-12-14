@@ -264,7 +264,7 @@ Data type-specific ingestion classes parse scientific metadata, structured metad
 
 Ingestors will not overwrite the dataset attributes provided at dataset creation. Structured metadata for the primary dataset record (eg. timestamp, dataset_name, data_type) can be updated using the `client.datasets.update()` method.
 
-For updates to the scientific metadata, the ingestion process uses the `client.datasets.update_scientific_metadata(overwrite = False)` method. As a result, new key-value pairs parsed during the ingestion process will be appended to the existing `scientific_metadata` and newly parsed values for existing keys will be updated. If you would like to replace the entire scientific_metadata dictionary, it can be done manally with `update_scientific_metadata(overwrite=True)`.
+For updates to the scientific metadata, the ingestion process uses `client.datasets.update_scientific_metadata(overwrite=False)`, so parsed keys are merged into the existing `scientific_metadata`, nested objects included. To replace the whole document, use `update_scientific_metadata(overwrite=True)`.
 
 Files are deduplicated by SHA-256 hash. If you add the same file twice, the client returns the existing associated-file record without uploading or requesting ingestion again. Adding a different file under an existing filename is refused unless you ask to replace it.
 
@@ -330,7 +330,7 @@ result = client.datasets.create(
 
 On the command line, `crucible dataset create -i FILE ... --no-upload --backend NAME` does the same, and `--replace` updates files the dataset already has under the same name.
 
-Downloading and ingestion are GCS-only: `client.files.download()`/`client.datasets.download()` skip non-GCS files (logging why), and the server rejects ingestion requests for them. Check `storage_backend` before assuming a file is fetchable - `crucible file get MFID` and `crucible dataset list-files` both show the backend name for non-GCS files instead of an "ingested" status.
+Only stored files, those with a `store_id`, can be downloaded, replaced, or ingested: `client.files.download()`/`client.datasets.download()` skip catalog-only files (logging why), and the server rejects ingestion requests for them. A stored file's `storage_backend` is its store's type (`gcs` or `s3`); a catalog-only file's is the location label it was cataloged with, and cannot be a store type. `crucible file get MFID` and `crucible dataset list-files` show that label for catalog-only files instead of an "ingested" status.
 
 ## Scientific metadata
 
@@ -350,7 +350,7 @@ meta = client.datasets.get_scientific_metadata(dataset_mfid)
 results = client.datasets.search_metadata("temperature", limit=20)
 ```
 
-`update_scientific_metadata()` merges new keys into the existing metadata (PATCH). To replace all existing metadata entirely, use `replace_scientific_metadata()`:
+`update_scientific_metadata()` merges new keys into the existing metadata (PATCH), nested objects key by key, so keys are only removed by a replace. To replace all existing metadata entirely, use `replace_scientific_metadata()`:
 
 ```python
 # Replace all metadata entirely (POST)

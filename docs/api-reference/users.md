@@ -23,5 +23,6 @@ For self-service profile and API key operations see `client.account`.
         - list_projects
         - set_platform_role
         - list_api_keys
+        - create_api_key
         - revoke_api_key
         - revoke_api_keys

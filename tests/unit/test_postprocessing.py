@@ -135,6 +135,18 @@ def test_cli_postprocess_merges_json_and_key_value_parameters(monkeypatch, capsy
     assert 'mosaic_stitch' in capsys.readouterr().out
 
 
+def test_cli_postprocess_shows_warnings(monkeypatch, capsys):
+    client = MagicMock()
+    client.datasets.postprocess.return_value = {**RUN, 'warnings': [
+        {'code': 'no_live_worker', 'message': 'No worker offering mosaic_stitch is running'}]}
+    monkeypatch.setattr('crucible.config.get_client', lambda: client)
+
+    args = parse(['postprocess', DATASET, 'mosaic_stitch'])
+    args.func(args)
+
+    assert 'No worker offering mosaic_stitch is running' in capsys.readouterr().out
+
+
 def test_cli_postprocess_rejects_malformed_param(monkeypatch):
     client = MagicMock()
     monkeypatch.setattr('crucible.config.get_client', lambda: client)
