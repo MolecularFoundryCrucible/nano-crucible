@@ -557,7 +557,7 @@ class SampleOperations(ProjectAssignmentMixin, OwnershipMixin, AccessControlMixi
         For scientific metadata search use search_metadata().
 
         Args:
-            q: Search term (min 3 chars). Typo-tolerant.
+            q: Search term. Typo-tolerant.
             project_id: Optional project to scope results to.
             limit: Max results (default 20, max 50).
             owner_ref: Owner or owners (up to 10, any matches): unique_id,

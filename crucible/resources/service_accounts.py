@@ -95,7 +95,7 @@ class ServiceAccountOperations(BaseResource):
         """List service accounts with their administrative records. Admin only.
 
         Args:
-            q: Optional search string, at least 3 characters.
+            q: Optional search string.
             limit: Maximum number of results.
             offset: Starting position in the full result set.
             cursor (str, optional): Continuation token from a previous

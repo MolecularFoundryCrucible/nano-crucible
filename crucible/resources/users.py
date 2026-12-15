@@ -431,10 +431,10 @@ class UserOperations(BaseResource):
 
     def create(self, user: Union['User', Dict],
                project_ids: Optional[Sequence[str]] = None) -> Dict:
-        """Create a human user with an ORCID or a server-assigned MFID.
+        """Create a human user; the API assigns an MFID as their unique_id.
 
-        If supplied, the ORCID must be canonical. When it is omitted, the API
-        generates an MFID for the user.
+        A supplied ORCID must be canonical and becomes the user's linked ORCID
+        login.
 
         **Requires admin permissions.**
 
@@ -479,7 +479,7 @@ class UserOperations(BaseResource):
         if 'unique_id' in user_data:
             user_data['orcid'] = user_data.pop('unique_id')
         if user_data.get('orcid') is not None and not is_orcid(user_data['orcid']):
-            raise ValueError("A supplied human unique_id must be an ORCID; omit it to generate an MFID.")
+            raise ValueError("A supplied ORCID must be canonical, such as 0000-0002-1825-0097.")
 
         return self._request('post', "/users", json={"user_info": user_data, "project_ids": user_projects})
 
