@@ -64,6 +64,14 @@ def test_deletion_list_keeps_the_server_order_for_an_explicit_direction(monkeypa
     assert [row.strip()[0] for row in rows] == ['2', '1']
 
 
+def test_deletion_request_shows_the_resource_mfid(monkeypatch, capsys):
+    monkeypatch.setattr('crucible.cli.helpers.resolve_usernames', lambda c, ids: {})
+
+    deletion_cli._show_deletion_request({'id': 1, 'resource_mfid': 'ds-mfid'})
+
+    assert 'ds-mfid' in capsys.readouterr().out
+
+
 @pytest.mark.parametrize('can_elevate, expected', [(True, None), (False, 'submitted')])
 def test_list_deleted_defaults_to_submitted_for_non_admins(can_elevate, expected):
     client = MagicMock(can_elevate=can_elevate)

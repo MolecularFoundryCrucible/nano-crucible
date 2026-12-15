@@ -53,7 +53,7 @@ def _show_deletion_request(record, client=None):
     term.header("Deletion Request")
     _p("Request ID",    record.get('id'))
 
-    rid   = record.get('resource_id') or ''
+    rid   = record.get('resource_mfid') or ''
     rtype = record.get('resource_type')
     url   = None
     project_id = record.get('project_id')
@@ -402,7 +402,7 @@ def _execute_list(args):
         from .helpers import explorer_url, resolve_usernames
 
         def _resource_link(record):
-            rid   = record.get('resource_id') or ''
+            rid   = record.get('resource_mfid') or ''
             rtype = record.get('resource_type')
             proj  = record.get('project_id')
             return term.mfid_link(rid, explorer_url(rid, proj, rtype)) if rid else '-'

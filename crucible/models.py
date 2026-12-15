@@ -248,7 +248,8 @@ class EffectiveResourceAccess(BaseModel):
 class OwnershipTransfer(BaseModel):
     '''Result of POST /resources/{mfid}/transfer_ownership.'''
 
-    resource_id: str
+    resource_mfid: Optional[str] = None
+    resource_id: Optional[str] = None
     previous_owner: Optional[User] = None
     new_owner: User
 

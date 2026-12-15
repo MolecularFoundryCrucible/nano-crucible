@@ -72,13 +72,10 @@ def test_get_requests_and_preserves_public_owner_by_default(operations_class, re
 
     result = operations.get(MFID)
 
-    expected = {'include_owner': True}
-    if resource_name == 'samples':
-        expected['include_datasets'] = False
     operations._request.assert_called_once_with(
         'get',
         f'/{resource_name}/{MFID}',
-        params=expected,
+        params={'include_owner': True},
     )
     assert result['owner'] == PUBLIC_OWNER
     assert result['capabilities'] == {**CAPABILITIES, 'can_view_access': None,
@@ -183,7 +180,7 @@ def test_get_can_suppress_owner_expansion(operations_class, resource_name):
     operations._request.assert_called_once_with(
         'get',
         f'/{resource_name}/{MFID}',
-        params={'include_datasets': False} if resource_name == 'samples' else None,
+        params={} if resource_name == 'samples' else None,
     )
 
 
@@ -195,7 +192,7 @@ def test_sample_get_leaves_out_embedded_datasets_by_default():
     operations._request.assert_called_once_with(
         'get',
         f'/samples/{MFID}',
-        params={'include_owner': True, 'include_datasets': False},
+        params={'include_owner': True},
     )
     assert result['datasets'] is None
 
@@ -222,7 +219,7 @@ def test_generic_get_requests_owner_by_default():
     client._request.assert_called_once_with(
         'get',
         f'/resources/{MFID}',
-        params={'include_owner': True, 'include_datasets': False},
+        params={'include_owner': True},
     )
     assert result['capabilities'] == CAPABILITIES
 
@@ -234,7 +231,7 @@ def test_generic_get_can_suppress_owner_expansion():
     client.get(MFID, include_owner=False)
 
     client._request.assert_called_once_with(
-        'get', f'/resources/{MFID}', params={'include_datasets': False})
+        'get', f'/resources/{MFID}', params={})
 
 
 def test_generic_get_leaves_out_embedded_sample_datasets_by_default():
@@ -250,7 +247,7 @@ def test_generic_get_leaves_out_embedded_sample_datasets_by_default():
     client._request.assert_called_once_with(
         'get',
         f'/resources/{MFID}',
-        params={'include_owner': True, 'include_datasets': False},
+        params={'include_owner': True},
     )
     assert result['datasets'] is None
 

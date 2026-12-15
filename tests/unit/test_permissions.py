@@ -233,7 +233,7 @@ class TestTransferOwnership:
 
     def test_confirm_true_passed_through(self, dataset_ops):
         dataset_ops._request = MagicMock(return_value={
-            'resource_id': 'ds-1', 'previous_owner': None,
+            'resource_mfid': 'ds-1', 'previous_owner': None,
             'new_owner': {'unique_id': 'u2', 'username': 'new'},
         })
 

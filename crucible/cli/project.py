@@ -424,8 +424,8 @@ def _owner_name(project):
     """Return the owner's display name, linked to their profile."""
     owner = project.get('owner')
     if not isinstance(owner, dict):
-        owner = project.get('lead') or {}
-    user_id = owner.get('unique_id') or project.get('project_lead_orcid')
+        owner = {}
+    user_id = owner.get('unique_id')
     name = term.fmt_name(owner, default=user_id, fallback_username=False)
     return term.user_link(name, user_id)
 

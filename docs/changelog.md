@@ -32,6 +32,8 @@ New features need Crucible API 4.3.0.
 
 ### Fixed
 
+- Deprecated API fields are no longer sent or read: `samples.get()` and `client.get()` send `include_datasets` only when it is `True`, project views read `owner`, deletion requests read `resource_mfid`, and `OwnershipTransfer` has `resource_mfid` with `resource_id` optional.
+- A fresh browser sign-in for an elevated action checks the account against the user ID from `GET /account` instead of the one saved at sign-in.
 - Dataset and sample records read from the API fill `project_mfid` and `instrument_mfid` from their `project` and `instrument` references instead of leaving them `None`.
 - `user get`, `service-account get`, `account verify`, and key lists show an API key that never expires as expiring "never" instead of "-".
 - `list_access()` reads an instrument's members group (`instrument_members`) and principal types added by newer APIs instead of failing the whole listing.

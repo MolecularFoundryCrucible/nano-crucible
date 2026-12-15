@@ -105,7 +105,8 @@ class SampleOperations(ProjectAssignmentMixin, OwnershipMixin, AccessControlMixi
             params['include_metadata'] = True
         if include_owner:
             params['include_owner'] = True
-        params['include_datasets'] = include_datasets
+        if include_datasets:
+            params['include_datasets'] = True
         raw = self._request('get', f"/samples/{sample_mfid}", params=params)
         if raw is None:
             return None

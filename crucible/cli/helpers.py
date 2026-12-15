@@ -1562,9 +1562,9 @@ def show_transfer_ownership(result, confirm: bool) -> None:
     prev_name = term.fmt_name(prev.model_dump(), default=prev.unique_id) if prev else '-'
     new_name = term.fmt_name(result.new_owner.model_dump(), default=result.new_owner.unique_id)
     if confirm:
-        term.success(f"Ownership of {result.resource_id} transferred: {prev_name} -> {new_name}")
+        term.success(f"Ownership of {result.resource_mfid} transferred: {prev_name} -> {new_name}")
     else:
-        logger.info(f"Preview: ownership of {result.resource_id} would transfer from {prev_name} to {new_name}")
+        logger.info(f"Preview: ownership of {result.resource_mfid} would transfer from {prev_name} to {new_name}")
         logger.info("Re-run with --confirm to execute.")
 
 
