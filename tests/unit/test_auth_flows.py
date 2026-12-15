@@ -249,6 +249,7 @@ def test_handler_declined_returns_nothing(monkeypatch):
 def test_handler_for_a_stored_session_replaces_it(tmp_path, monkeypatch):
     store = auth_store.FileStore(tmp_path)
     old = tokens(access='chba_old', refresh='chbr_old', auth_time=1)
+    old.user_unique_id = '0000-0002-1825-0097'
     credential = auth_session.SessionCredential(old, store)
     client = _handler_client(credential)
     fresh = tokens(access='chba_fresh', refresh='chbr_fresh')
@@ -268,7 +269,6 @@ def test_handler_for_a_stored_session_replaces_it(tmp_path, monkeypatch):
     assert calls['required_user'] == USER
     assert client._credential is result and result.tokens.access_token == 'chba_fresh'
     assert store.load(API).access_token == 'chba_fresh'
-    client.whoami.assert_not_called()
 
 
 def test_handler_for_an_api_key_keeps_the_key_and_returns_a_one_off_session(monkeypatch):

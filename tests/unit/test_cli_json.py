@@ -203,17 +203,17 @@ def test_service_account_get_and_list_json_use_object_and_array_shapes(
     (instrument_cli, 'instruments'),
     (user_cli, 'users'),
 ])
-def test_short_search_query_emits_structured_json_error(
-        capsys, module, resource_name):
-    args = SimpleNamespace(query='ab', json=True, debug=False)
+def test_two_letter_search_reaches_the_api(monkeypatch, capsys, module, resource_name):
+    client = MagicMock()
+    getattr(client, resource_name).search.return_value = []
+    monkeypatch.setattr('crucible.config.get_client', lambda: client)
+    monkeypatch.setattr('crucible.cli.helpers.resolve_project_context', lambda args, pid: (None, None))
+    args = SimpleNamespace(query='Wu', limit=10, project_id=None, json=True, debug=False)
 
-    with pytest.raises(SystemExit) as raised:
-        module._execute_search(args)
+    module._execute_search(args)
 
-    assert raised.value.code == 1
-    error = json.loads(capsys.readouterr().err)['error']
-    assert error['message'] == f'Failed while searching {resource_name}.'
-    assert error['details'][0]['message'] == 'Search term must be at least 3 characters.'
+    assert getattr(client, resource_name).search.call_args.args[0] == 'Wu'
+    assert json.loads(capsys.readouterr().out) == []
 
 
 def test_service_account_missing_reference_emits_structured_json_error(capsys):

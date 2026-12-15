@@ -474,7 +474,7 @@ class InstrumentOperations(SettingsMixin, OwnershipMixin, AccessControlMixin, Ba
         (best score across the three).
 
         Args:
-            q: Search term (min 3 chars). Typo-tolerant.
+            q: Search term. Typo-tolerant.
             limit: Max results (default 20, max 50).
             include_owner: Resolve the owner into a public-safe user object.
             status: Restrict results to active, maintenance, or decommissioned.

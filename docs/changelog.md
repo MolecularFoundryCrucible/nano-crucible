@@ -4,7 +4,7 @@
 
 ## 4.1.0
 
-New features need Crucible API 4.3.0.
+New features need Crucible API 4.3.0; searches shorter than 3 characters need 4.3.1.
 
 ### Added
 
@@ -19,6 +19,8 @@ New features need Crucible API 4.3.0.
 
 ### Changed
 
+- Search commands and `search()` accept terms of any length, and shell completion searches from 2 characters.
+- `users.create()` and `user create` describe a supplied ORCID as the user's linked ORCID login, as API 4.4.0 gives every new user an MFID.
 - `update_scientific_metadata()` and `update --metadata` keep nested keys they do not name, as the API now merges nested objects; remove keys with `overwrite=True` or `--overwrite`.
 - The `edit` commands refuse to save scientific metadata that someone changed while the editor was open.
 - Locally generated MFIDs use `mfid` 2.0 (final RFC 9562 UUIDv7), like the API.
@@ -32,6 +34,8 @@ New features need Crucible API 4.3.0.
 
 ### Fixed
 
+- Deprecated API fields are no longer sent or read: `samples.get()` and `client.get()` send `include_datasets` only when it is `True`, project views read `owner`, deletion requests read `resource_mfid`, and `OwnershipTransfer` has `resource_mfid` with `resource_id` optional.
+- A fresh browser sign-in for an elevated action checks the account against the user ID from `GET /account` instead of the one saved at sign-in.
 - Dataset and sample records read from the API fill `project_mfid` and `instrument_mfid` from their `project` and `instrument` references instead of leaving them `None`.
 - `user get`, `service-account get`, `account verify`, and key lists show an API key that never expires as expiring "never" instead of "-".
 - `list_access()` reads an instrument's members group (`instrument_members`) and principal types added by newer APIs instead of failing the whole listing.

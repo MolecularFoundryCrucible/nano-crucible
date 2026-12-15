@@ -105,7 +105,8 @@ class SampleOperations(ProjectAssignmentMixin, OwnershipMixin, AccessControlMixi
             params['include_metadata'] = True
         if include_owner:
             params['include_owner'] = True
-        params['include_datasets'] = include_datasets
+        if include_datasets:
+            params['include_datasets'] = True
         raw = self._request('get', f"/samples/{sample_mfid}", params=params)
         if raw is None:
             return None
@@ -556,7 +557,7 @@ class SampleOperations(ProjectAssignmentMixin, OwnershipMixin, AccessControlMixi
         For scientific metadata search use search_metadata().
 
         Args:
-            q: Search term (min 3 chars). Typo-tolerant.
+            q: Search term. Typo-tolerant.
             project_id: Optional project to scope results to.
             limit: Max results (default 20, max 50).
             owner_ref: Owner or owners (up to 10, any matches): unique_id,

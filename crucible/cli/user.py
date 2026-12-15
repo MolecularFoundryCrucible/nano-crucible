@@ -115,9 +115,6 @@ Examples:
 
 def _execute_search(args):
     """Execute 'user search'."""
-    if len(args.query) < 3:
-        from .helpers import fail
-        fail("searching users", ValueError("Search term must be at least 3 characters."), args)
     from crucible.config import get_client
     try:
         users = get_client().users.search(args.query)
@@ -170,13 +167,13 @@ Examples:
         --email "jane@example.com" \\
         --projects project1,project2
 
-    # Create a human user without an ORCID; the API assigns an MFID
+    # Create a human user without an ORCID
     crucible user create --username test-user-one \\
         --first-name "Test" --last-name "User One"
 """
     )
 
-    parser.add_argument('--orcid',                 metavar='ORCID',    help='Optional human ORCID; omit to let the API assign an MFID')
+    parser.add_argument('--orcid',                 metavar='ORCID',    help='Optional ORCID to link as the user\'s ORCID login')
     parser.add_argument('-f', '--first-name',  dest='first_name', metavar='NAME',     help='First name. If not provided, will prompt interactively.')
     parser.add_argument('-l', '--last-name',   dest='last_name',  metavar='NAME',     help='Last name. If not provided, will prompt interactively.')
     parser.add_argument('--email',                 metavar='EMAIL',    help='Email address (optional)')
@@ -356,7 +353,7 @@ def _execute_create(args):
             orcid = prompt_optional(
                 "ORCID",
                 validator=validate_orcid,
-                hint="Enter to generate an MFID",
+                hint="Enter to skip",
             )
 
         if email is None:

@@ -29,10 +29,7 @@ def _handle(client, code):
     if not browser_available():
         return None
     credential = client._credential
-    if credential.kind == 'session':
-        required = credential.tokens.user_unique_id
-    else:
-        required = client.whoami().get('user_unique_id')
+    required = client.whoami().get('user_unique_id')
     if not prompt_confirm("This needs a fresh sign-in in your browser. Sign in now?", default=True):
         return None
     tokens = sign_in(client.api_url, 'browser', required_user=required, max_age=0, notify=_notify,

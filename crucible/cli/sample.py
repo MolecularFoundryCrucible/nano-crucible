@@ -1288,7 +1288,7 @@ Examples:
     crucible sample search "wafer" --project-id my-project
 """,
     )
-    parser.add_argument('query', metavar='QUERY', help='Search term (min 3 chars)')
+    parser.add_argument('query', metavar='QUERY', help='Search term')
     from .helpers import RemovedOptionAction
     parser.add_argument(
         '--project-id', '-p',
@@ -1315,9 +1315,6 @@ Examples:
 
 
 def _execute_search(args):
-    if len(args.query) < 3:
-        from .helpers import fail
-        fail("searching samples", ValueError("Search term must be at least 3 characters."), args)
     from crucible.config import get_client
     try:
         from .helpers import resolve_project_context

@@ -123,12 +123,12 @@ class CrucibleCompleter(Completer):
         """Yield completions for a user-identifier argument: username where
         set, ORCID as a fallback for users without one.
 
-        Requires 3+ characters (matches the `crucible user search` minimum)
-        since this hits the live search endpoint rather than a local cache.
+        Requires 2+ characters since this hits the live search endpoint
+        rather than a local cache.
         The API does fuzzy/typo-tolerant matching server-side (e.g. "faber"
         -> "roncofaber"), so results aren't re-filtered by prefix here.
         """
-        if len(prefix) < 3:
+        if len(prefix) < 2:
             return
         for identifier, name, orcid in self._search_users(prefix):
             meta = f'{name}  ' if name else ''
@@ -171,7 +171,7 @@ class CrucibleCompleter(Completer):
         if use_mfid and len(prefix) < 3:
             return
         searched = (self._search_projects(prefix)
-                    if (use_search or use_mfid) and len(prefix) >= 3 else [])
+                    if (use_search or use_mfid) and len(prefix) >= 2 else [])
         seen = set()
         for project_id, title, unique_id in searched:
             value = unique_id if use_mfid else project_id
@@ -220,7 +220,7 @@ class CrucibleCompleter(Completer):
         return results
 
     def _yield_instrument_completions(self, prefix, use_mfid=False):
-        if len(prefix) < 3:
+        if len(prefix) < 2:
             return
         for instrument_id, name, unique_id in self._search_instruments(prefix):
             value = unique_id if use_mfid else instrument_id
@@ -262,10 +262,10 @@ class CrucibleCompleter(Completer):
     def _yield_entity_completions(self, entity_type, arg_text, query, icon):
         """Yield MFID completions (displayed by name) for a dataset/sample name argument.
 
-        Below the 3-char search minimum, falls back to recently-viewed
+        Below 2 characters, falls back to recently-viewed
         entities of this type from session history instead of live search.
         """
-        if len(query) < 3:
+        if len(query) < 2:
             for uid, name, rtype in self._state.get('recent_mfids', []):
                 if rtype == entity_type.rstrip('s') and query.lower() in name.lower():
                     yield Completion(

@@ -442,7 +442,7 @@ class ProjectOperations(SettingsMixin, OwnershipMixin, AccessControlMixin, BaseR
         a project with get() for those.
 
         Args:
-            q: Search term (min 3 chars). Typo-tolerant.
+            q: Search term. Typo-tolerant.
             limit: Max results (default 20, max 50).
             owner_ref: Owner or owners (up to 10, any matches): unique_id,
                 linked ORCID, username, or email.

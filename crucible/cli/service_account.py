@@ -305,7 +305,7 @@ def _register_list(subparsers):
     )
     add_limit_arguments(parser, 'service accounts')
     parser.add_argument('--search', '-q', dest='q', default=None, metavar='TEXT',
-                        help='Filter by username or name (at least 3 characters)')
+                        help='Filter by username or name')
     parser.add_argument('--json', action='store_true', default=False,
                         help='Output as JSON array')
     parser.set_defaults(func=_execute_list)

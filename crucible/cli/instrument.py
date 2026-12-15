@@ -983,7 +983,7 @@ Examples:
     crucible instrument search XRD --limit 10
 """,
     )
-    parser.add_argument('query', metavar='QUERY', help='Search term (min 3 chars)')
+    parser.add_argument('query', metavar='QUERY', help='Search term')
     parser.add_argument('--limit', '-l', type=int, default=20, metavar='N',
                         help='Maximum results (default: 20, max: 50)')
     parser.add_argument(
@@ -997,9 +997,6 @@ Examples:
 
 
 def _execute_search(args):
-    if len(args.query) < 3:
-        from .helpers import fail
-        fail("searching instruments", ValueError("Search term must be at least 3 characters."), args)
     from crucible.config import get_client
     try:
         client  = get_client()
