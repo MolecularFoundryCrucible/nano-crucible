@@ -50,6 +50,17 @@ class AccountOperations(BaseResource):
         """
         return self._request('get', '/account')
 
+    def username_availability(self, username: str) -> Dict:
+        """Check whether the caller could take a username with update_profile().
+
+        Returns:
+            Dict: username (lowercased, as it would be stored), available,
+                reason (invalid, reserved, taken, or None when available),
+                and message.
+        """
+        return self._request('get', '/account/username-availability',
+                             params={'username': username})
+
     def profile(self, privilege_mode: Optional[str] = None) -> Dict:
         """Return the authenticated caller's own user profile.
 

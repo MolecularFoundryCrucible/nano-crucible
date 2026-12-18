@@ -226,6 +226,9 @@ class AccessGrant(BaseModel):
         'public', 'system', 'unknown'
     ], str]
     permission: Literal['viewer', 'contributor', 'editor', 'admin', 'owner']
+    # The {kind} of set_access()/revoke_access(); None for public access and
+    # grants that follow instrument assignment or system configuration.
+    kind: Optional[Union[Literal['users', 'projects'], str]] = None
     slug: Optional[str] = None
     display_name: Optional[str] = None
     capabilities: Optional[EntryCapabilities] = None

@@ -11,6 +11,7 @@ Instrument members work like project members (`list_users()`, `add_user()`, `rem
       inherited_members: true
       members:
         - list
+        - facets
         - get
         - search
         - create

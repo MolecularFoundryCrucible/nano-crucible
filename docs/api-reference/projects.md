@@ -8,6 +8,7 @@ Access via `client.projects`.
       members:
         - get
         - list
+        - facets
         - create
         - update
         - search

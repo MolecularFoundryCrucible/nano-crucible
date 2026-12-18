@@ -211,12 +211,12 @@ def _register_list(subparsers):
     parser.add_argument(
         '--sort',
         choices=INSTRUMENT_SORTS,
-        help='Sort by instrument_id, name, created, or updated'
+        help=f"Sort by {', '.join(INSTRUMENT_SORTS)}"
     )
     parser.add_argument(
         '--direction',
         choices=SORT_DIRECTIONS,
-        help='Sort direction (dates default desc, everything else asc); requires --sort'
+        help='Sort direction (created, updated, activity and role default desc, everything else asc); requires --sort'
     )
     for flag, dest, text in (
         ('--manufacturer', 'manufacturer', 'Filter by manufacturer (exact match)'),

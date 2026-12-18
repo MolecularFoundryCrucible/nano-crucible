@@ -145,6 +145,34 @@ def test_project_member_role_rejects_invalid_roles():
         operations.list(member_ref='alice', member_role='lead')
 
 
+def test_project_list_filters_by_lead_and_caller_role():
+    operations = ProjectOperations(MagicMock())
+    operations._paginate = MagicMock(return_value=[])
+
+    operations.list(lead_ref='alice', role=['owner', 'admin'], lead_is_null=True)
+
+    params = operations._paginate.call_args.args[1]
+    assert params['lead_ref'] == ['alice'] and params['role'] == ['owner', 'admin']
+    assert params['lead_is_null'] is True
+    with pytest.raises(ValueError, match='role must be one of'):
+        operations.list(role='lead')
+
+
+def test_project_and_instrument_lists_take_time_bounds():
+    from datetime import date
+    projects = ProjectOperations(MagicMock())
+    projects._paginate = MagicMock(return_value=[])
+    instruments = InstrumentOperations(MagicMock())
+    instruments._paginate = MagicMock(return_value=[])
+
+    projects.list(creation_time_gte=date(2026, 1, 2))
+    instruments.list(modification_time_lte='2026-01-02', sort='status')
+
+    assert projects._paginate.call_args.args[1]['creation_time_gte'] == '2026-01-02T00:00:00+00:00'
+    params = instruments._paginate.call_args.args[1]
+    assert params['modification_time_lte'] and params['sort'] == 'status'
+
+
 def test_project_sort_rejects_direction_without_sort():
     operations = ProjectOperations(MagicMock())
 

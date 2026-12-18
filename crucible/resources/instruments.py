@@ -31,8 +31,16 @@ logger = logging.getLogger(__name__)
 INSTRUMENT_LIST_FILTERS = frozenset({
     'instrument_id', 'instrument_name', 'manufacturer', 'model', 'location',
     'description', 'instrument_type', 'owner_ref', 'other_id', 'other_id_source',
-    'include_total',
+    'include_total', 'instrument_type_is_null', 'manufacturer_is_null',
+    'creation_time_gte', 'creation_time_lte', 'modification_time_gte',
+    'modification_time_lte',
 })
+
+# Query parameters accepted by GET /instruments/facets.
+INSTRUMENT_FACET_PARAMS = (INSTRUMENT_LIST_FILTERS - {'include_total'}) | {
+    'affiliation', 'cursor', 'direction', 'field', 'limit', 'mfid', 'owner_id',
+    'sort', 'status',
+}
 
 # Roles that can be granted to an instrument member; ownership moves only
 # through transfer_ownership().
@@ -55,7 +63,7 @@ class InstrumentOperations(SettingsMixin, OwnershipMixin, AccessControlMixin, Ba
 
     def list(self, include_metadata: bool = False, limit: int = DEFAULT_LIMIT,
              offset: int = 0, include_owner: bool = False,
-             status: Optional[str] = None,
+             status: Optional[Union[str, Sequence[str]]] = None,
              affiliation: Optional[Union[str, Sequence[str]]] = None,
              sort: Optional[str] = None, direction: Optional[str] = None,
              cursor: Optional[str] = None,
@@ -70,7 +78,8 @@ class InstrumentOperations(SettingsMixin, OwnershipMixin, AccessControlMixin, Ba
             cursor (str, optional): Continuation token from a previous
                 result's next_cursor; the listing resumes there.
             include_owner (bool): Resolve the owner into a public-safe user object
-            status (str, optional): Filter by active, maintenance, or decommissioned.
+            status (str or list, optional): Filter by active, maintenance, or
+                                    decommissioned; several values match any.
                                     When omitted, the API defaults to active
                                     (or every status for an instrument_id lookup).
             affiliation: Caller relationship: 'owner', 'maintainer' (editor or
@@ -78,11 +87,19 @@ class InstrumentOperations(SettingsMixin, OwnershipMixin, AccessControlMixin, Ba
                          OR, to list the caller's instruments.
             sort: Explicit ordering, one of crucible.constants.INSTRUMENT_SORTS.
             direction: Sort direction, asc or desc. Requires sort. Without it,
-                       dates default to desc and everything else to asc.
+                       created, updated and activity default to desc and
+                       everything else to asc.
             mfid (str or list, optional): Only these instrument MFIDs (up to 100).
             **filters: Exact-match filters accepted by GET /instruments, such as
                        instrument_id (case-insensitive slug), manufacturer,
                        model, location, instrument_type, owner_ref (up to 10 owners), other_id.
+                       manufacturer, location, and instrument_type take a list
+                       (up to 50, any matches); instrument_type_is_null and
+                       manufacturer_is_null select missing values, and combine
+                       with values of the same field as OR. creation_time_gte,
+                       creation_time_lte, modification_time_gte, and
+                       modification_time_lte take a datetime, date, or ISO 8601
+                       string.
 
         Returns:
             List[Dict]: Instrument objects with specifications, the caller's
@@ -92,17 +109,60 @@ class InstrumentOperations(SettingsMixin, OwnershipMixin, AccessControlMixin, Ba
 
         params = {k: v for k, v in filters.items() if v is not None}
         self._validate_filter_params(params, INSTRUMENT_LIST_FILTERS, '/instruments')
+        self._normalize_time_filters(params)
         self._apply_mfid_filter(params, mfid)
         if include_metadata:
             params['include_metadata'] = True
         if include_owner:
             params['include_owner'] = True
         if status is not None:
-            params['status'] = self._instrument_status(status)
+            params['status'] = self._instrument_statuses(status)
         params.update(self._affiliation_params(affiliation, INSTRUMENT_AFFILIATIONS))
         params.update(self._ordering_params(sort, direction, sorts=INSTRUMENT_SORTS))
         raw = self._paginate('/instruments', params, limit, offset, cursor=cursor)
         return ListResult.like(raw, [self._parse(item) for item in raw])
+
+    def facets(self, field: str, limit: int = 100,
+               sort: Optional[str] = None, direction: Optional[str] = None,
+               cursor: Optional[str] = None,
+               facet_query: Optional[str] = None,
+               status: Optional[Union[str, Sequence[str]]] = None,
+               affiliation: Optional[Union[str, Sequence[str]]] = None,
+               mfid: Optional[Union[str, Sequence[str]]] = None,
+               **filters: Any) -> Dict:
+        """Group instruments into value buckets with counts, without fetching records.
+
+        Each field is counted under every filter except its own.
+
+        Args:
+            field: Field to group by, one of
+                   crucible.constants.INSTRUMENT_FACET_FIELDS.
+            limit: Maximum number of buckets to return (default: 100, max 1000).
+            sort: Bucket ordering, one of crucible.constants.FACET_SORTS
+                  (default: value).
+            direction: Bucket ordering direction, asc or desc (default: asc).
+            cursor: Continuation cursor from a previous response's next_cursor.
+            facet_query: Case-insensitive search within the buckets' values,
+                labels, and related identifiers; every word must match. Counts
+                are unchanged and the null bucket is left out.
+            status, affiliation, mfid, **filters: Any instruments.list() filter,
+                restricting which instruments contribute to the counts.
+
+        Returns:
+            Dict: field, items (buckets with value, label, count, and an owner
+                  reference for owner buckets), limit, and next_cursor.
+        """
+        from ..constants import INSTRUMENT_AFFILIATIONS, INSTRUMENT_FACET_FIELDS
+
+        params = {k: v for k, v in filters.items() if v is not None}
+        self._apply_mfid_filter(params, mfid)
+        if status is not None:
+            params['status'] = self._instrument_statuses(status)
+        params.update(self._affiliation_params(affiliation, INSTRUMENT_AFFILIATIONS))
+        return self._facets('/instruments/facets', field, INSTRUMENT_FACET_FIELDS,
+                            INSTRUMENT_FACET_PARAMS, limit=limit, sort=sort,
+                            direction=direction, cursor=cursor, filters=params,
+                            facet_query=facet_query)
 
     @staticmethod
     def _instrument_status(status: str) -> str:
@@ -111,6 +171,12 @@ class InstrumentOperations(SettingsMixin, OwnershipMixin, AccessControlMixin, Ba
         if status not in INSTRUMENT_STATUSES:
             raise ValueError(f"status must be one of: {', '.join(INSTRUMENT_STATUSES)}")
         return status
+
+    @classmethod
+    def _instrument_statuses(cls, status: Union[str, Sequence[str]]) -> Union[str, List[str]]:
+        if isinstance(status, str):
+            return cls._instrument_status(status)
+        return [cls._instrument_status(value) for value in status]
 
     def _resource_mfid(self, instrument_ref: str) -> str:
         """Return the MFID for an instrument MFID or slug (slugs ignore case)."""

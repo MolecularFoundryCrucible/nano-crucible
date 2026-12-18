@@ -247,7 +247,8 @@ class BaseResource:
                 limit: int = 100, sort: Optional[str] = None,
                 direction: Optional[str] = None,
                 cursor: Optional[str] = None,
-                filters: Optional[dict] = None) -> dict:
+                filters: Optional[dict] = None,
+                facet_query: Optional[str] = None) -> dict:
         """Fetch one page of facet buckets for a grouping field."""
         from ..constants import FACET_SORTS, SORT_DIRECTIONS
         from ..models import FacetResponse
@@ -265,7 +266,9 @@ class BaseResource:
             sort=(sort, FACET_SORTS), direction=(direction, SORT_DIRECTIONS)))
         if cursor is not None:
             params['cursor'] = cursor
-        self._validate_filter_params(params, allowed, endpoint)
+        if facet_query is not None:
+            params['facet_query'] = facet_query
+        self._validate_filter_params(params, allowed | {'facet_query'}, endpoint)
 
         raw = self._request('get', endpoint, params=params)
         return FacetResponse.model_validate(raw).model_dump()

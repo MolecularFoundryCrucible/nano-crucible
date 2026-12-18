@@ -99,7 +99,8 @@ Examples:
 
     from .helpers import add_listing_filters, add_scope_filters
     add_scope_filters(parser, 'sample')
-    add_listing_filters(parser)
+    from ..constants import SAMPLE_SORTS
+    add_listing_filters(parser, SAMPLE_SORTS)
 
     parser.add_argument(
         '-n', '--name', default=None, metavar='NAME',

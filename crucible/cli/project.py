@@ -89,13 +89,13 @@ def _register_list(subparsers):
     parser.add_argument(
         '--sort',
         choices=PROJECT_SORTS,
-        help='Sort by project_id, title, created, or updated'
+        help=f"Sort by {', '.join(PROJECT_SORTS)}"
     )
 
     parser.add_argument(
         '--direction',
         choices=SORT_DIRECTIONS,
-        help='Sort direction (dates default desc, everything else asc); requires --sort'
+        help='Sort direction (created, updated, activity and role default desc, everything else asc); requires --sort'
     )
 
     parser.add_argument(

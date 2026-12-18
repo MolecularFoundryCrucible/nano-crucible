@@ -176,3 +176,24 @@ def test_sample_child_listing_rejects_collection_only_filters():
         resource.list(parent_mfid='0td7evvtg5wb90005k1j97ak94', sort='created')
 
     request.assert_not_called()
+
+
+def test_dataset_only_sorts_are_rejected_for_samples():
+    datasets, request = make(DatasetOperations)
+    datasets.list(sort='size')
+    assert sent_params(request)['sort'] == 'size'
+
+    samples, _ = make(SampleOperations)
+    with pytest.raises(ValueError, match='sort must be one of'):
+        samples.list(sort='measurement')
+
+
+def test_dataset_size_range_replaces_the_exact_size_filter():
+    from crucible import RemovedError
+    resource, request = make(DatasetOperations)
+
+    resource.list(size_gte=1, size_lte=10)
+    assert sent_params(request)['size_gte'] == 1 and sent_params(request)['size_lte'] == 10
+
+    with pytest.raises(RemovedError, match='size_gte'):
+        resource.list(size=3)

@@ -8,11 +8,13 @@ Provides organized access to project-related API endpoints.
 
 import logging
 import warnings
+from datetime import date, datetime
 from typing import Any, Optional, List, Dict, Sequence, Union
 from .base import BaseResource, ListResult
 from .capabilities import AccessControlMixin, OwnershipMixin, SettingsMixin
 from .users import _as_query_list
-from ..constants import DEFAULT_LIMIT, PROJECT_ACCESS_ROLES, PROJECT_MEMBER_ROLES, PROJECT_SORTS
+from ..constants import (
+    DEFAULT_LIMIT, PROJECT_ACCESS_ROLES, PROJECT_FACET_FIELDS, PROJECT_MEMBER_ROLES, PROJECT_SORTS)
 from ..models import Project, ProjectMember
 from ..errors import RemovedError
 from ..utils.deprecation import _deprecated_parameter, _deprecated, _removed, _removed_parameter, removed_message
@@ -25,6 +27,23 @@ from ..utils.identifiers import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Query parameters accepted by GET /projects/facets.
+PROJECT_FACET_PARAMS = frozenset({
+    'accessible_to_project', 'accessible_to_user', 'active_since', 'affiliation',
+    'creation_time_gte', 'creation_time_lte', 'modification_time_gte',
+    'modification_time_lte', 'cursor', 'direction', 'field', 'lead_is_null', 'lead_ref', 'limit',
+    'member_ref', 'member_role', 'mfid', 'owner_ref', 'project_id', 'role',
+    'role_is_null', 'sort',
+})
+
+
+def _caller_roles(role) -> Optional[List[str]]:
+    """Validate the repeatable role filter: the caller's role on each project."""
+    roles = _as_query_list(role)
+    if roles and any(value not in PROJECT_ACCESS_ROLES for value in roles):
+        raise ValueError(f"role must be one of: {', '.join(PROJECT_ACCESS_ROLES)}.")
+    return roles
 
 
 PROJECT_LEAD_FIELDS = ('project_lead', 'project_lead_orcid', 'project_lead_email',
@@ -140,7 +159,15 @@ class ProjectOperations(SettingsMixin, OwnershipMixin, AccessControlMixin, BaseR
              member_role: Optional[Union[str, Sequence[str]]] = None,
              cursor: Optional[str] = None,
              mfid: Optional[Union[str, Sequence[str]]] = None,
-             owner_ref: Optional[Union[str, Sequence[str]]] = None) -> List[Dict]:
+             owner_ref: Optional[Union[str, Sequence[str]]] = None,
+             lead_ref: Optional[Union[str, Sequence[str]]] = None,
+             role: Optional[Union[str, Sequence[str]]] = None,
+             lead_is_null: Optional[bool] = None,
+             role_is_null: Optional[bool] = None,
+             creation_time_gte: Optional[Union[str, date, datetime]] = None,
+             creation_time_lte: Optional[Union[str, date, datetime]] = None,
+             modification_time_gte: Optional[Union[str, date, datetime]] = None,
+             modification_time_lte: Optional[Union[str, date, datetime]] = None) -> List[Dict]:
         """List all accessible projects.
 
         Each project dict includes an ``owner`` key with the owner's
@@ -162,7 +189,8 @@ class ProjectOperations(SettingsMixin, OwnershipMixin, AccessControlMixin, BaseR
                                    must include every result
             sort: Explicit ordering, one of crucible.constants.PROJECT_SORTS.
             direction: Sort direction, asc or desc. Requires sort. Without it,
-                       dates default to desc and everything else to asc.
+                       created, updated, activity and role default to desc
+                       and everything else to asc.
             member_ref: User reference or references (ORCID, service-account
                         MFID, username, or email) whose membership must include
                         every result. Repeated values use AND semantics.
@@ -172,6 +200,17 @@ class ProjectOperations(SettingsMixin, OwnershipMixin, AccessControlMixin, BaseR
                   only. Unreadable or missing MFIDs are left out.
             owner_ref: Owner or owners (up to 10, any matches): unique_id,
                 linked ORCID, username, or email.
+            lead_ref: Project lead or leads (up to 10, any matches): unique_id,
+                linked ORCID, username, or email.
+            role: The caller's role or roles on each project (any matches),
+                from crucible.constants.PROJECT_ACCESS_ROLES.
+            lead_is_null: True for projects without a lead, False for those
+                with one; combines with lead_ref as OR.
+            role_is_null: True for projects where the caller is not a member,
+                False for those where they are; combines with role as OR.
+            creation_time_gte, creation_time_lte, modification_time_gte,
+            modification_time_lte: Inclusive time bounds. Each accepts a
+                datetime, date, or ISO 8601 string.
 
         Returns:
             List[Dict]: Project metadata including project_id, title, organization, owner, role
@@ -202,7 +241,59 @@ class ProjectOperations(SettingsMixin, OwnershipMixin, AccessControlMixin, BaseR
         if owner_ref is not None:
             params['owner_ref'] = owner_ref
             self._owner_filters(params)
+        if lead_ref is not None:
+            params['lead_ref'] = _as_query_list(lead_ref)
+        if role is not None:
+            params['role'] = _caller_roles(role)
+        for name, value in (('lead_is_null', lead_is_null), ('role_is_null', role_is_null)):
+            if value is not None:
+                params[name] = value
+        params.update(self._time_range_params(
+            creation_time_gte=creation_time_gte,
+            creation_time_lte=creation_time_lte,
+            modification_time_gte=modification_time_gte,
+            modification_time_lte=modification_time_lte))
         return self._paginate('/projects', params, limit, offset, cursor=cursor)
+
+    def facets(self, field: str, limit: int = 100,
+               sort: Optional[str] = None, direction: Optional[str] = None,
+               cursor: Optional[str] = None,
+               facet_query: Optional[str] = None, **filters: Any) -> Dict:
+        """Group projects into value buckets with counts, without fetching records.
+
+        Each field is counted under every filter except its own.
+
+        Args:
+            field: Field to group by, one of crucible.constants.PROJECT_FACET_FIELDS.
+                   role is the caller's role, with a null bucket for projects
+                   where the caller is not a member.
+            limit: Maximum number of buckets to return (default: 100, max 1000).
+            sort: Bucket ordering, one of crucible.constants.FACET_SORTS
+                  (default: value).
+            direction: Bucket ordering direction, asc or desc (default: asc).
+            cursor: Continuation cursor from a previous response's next_cursor.
+            facet_query: Case-insensitive search within the buckets' values,
+                labels, and related identifiers; every word must match. Counts
+                are unchanged and the null bucket is left out.
+            **filters (Any): Any GET /projects filter, such as owner_ref,
+                lead_ref, lead_is_null, role, role_is_null, member_ref, or mfid,
+                restricting which projects
+                contribute to the counts.
+
+        Returns:
+            Dict: field, items (buckets with value, label, count, and a lead
+                  reference for lead buckets), limit, and next_cursor.
+        """
+        params = {k: v for k, v in filters.items() if v is not None}
+        self._apply_mfid_filter(params, params.pop('mfid', None))
+        if 'lead_ref' in params:
+            params['lead_ref'] = _as_query_list(params['lead_ref'])
+        if 'role' in params:
+            params['role'] = _caller_roles(params['role'])
+        return self._facets('/projects/facets', field, PROJECT_FACET_FIELDS,
+                            PROJECT_FACET_PARAMS, limit=limit, sort=sort,
+                            direction=direction, cursor=cursor, filters=params,
+                            facet_query=facet_query)
 
     def create(self, project: Union[Project, Dict],
                scientific_metadata: Optional[Dict] = None) -> Dict:

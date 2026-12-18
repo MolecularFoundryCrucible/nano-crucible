@@ -124,7 +124,7 @@ class TestListAccess:
     def test_parses_access_grants(self, dataset_ops):
         dataset_ops._request = MagicMock(return_value=[
             {'principal_id': '0000-0001', 'principal_type': 'user', 'permission': 'viewer',
-             'display_name': 'A User'},
+             'display_name': 'A User', 'kind': 'users'},
         ])
 
         result = dataset_ops.list_access('ds-1')
@@ -133,6 +133,7 @@ class TestListAccess:
         assert isinstance(result[0], AccessGrant)
         assert result[0].principal_type == 'user'
         assert result[0].permission == 'viewer'
+        assert result[0].kind == 'users'
         assert result[0].principal_type == 'user'
         assert result[0].permission == 'viewer'
 

@@ -330,7 +330,8 @@ Examples:
 
     from .helpers import add_listing_filters, add_scope_filters
     add_scope_filters(parser, 'dataset')
-    add_listing_filters(parser)
+    from ..constants import DATASET_SORTS
+    add_listing_filters(parser, DATASET_SORTS)
 
     parser.add_argument(
         '-n', '--name', dest='dataset_name', default=None, metavar='NAME',

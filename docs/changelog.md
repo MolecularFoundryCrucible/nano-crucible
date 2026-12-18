@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+New features need Crucible API 4.4.2.
+
+### Removed
+
+- The exact `size` dataset filter, which raises `RemovedError`; use `size_gte` and `size_lte`.
+
+### Added
+
+- `size_gte` and `size_lte` on `datasets.list()`, `count()`, and `facets()`.
+- `instruments.facets()` for `instrument_type`, `location`, `manufacturer`, `owner`, and `status`.
+- `projects.facets()` for `lead` and the caller's `role`.
+- `facet_query` on the dataset, sample, instrument, and project `facets()` methods searches within a facet's values.
+- `lead_ref`, `role`, `lead_is_null`, and `role_is_null` on `projects.list()` and `projects.facets()`.
+- `creation_time_gte`, `creation_time_lte`, `modification_time_gte`, and `modification_time_lte` on `projects.list()`, `instruments.list()`, and their `facets()`.
+- `client.request_id()` sends an `X-Request-ID` with the requests made inside it, and `client.last_request_id` reads the one the API returned.
+- `account.username_availability()` says whether a username can be taken, and why not.
+- `AccessGrant.kind`: the `users` or `projects` kind for `set_access()` and `revoke_access()`, or `None`.
+- Instrument `status` filters take a list, and `instrument_type_is_null` and `manufacturer_is_null` filter instruments and their facets.
+- Sort values: `unique_id`, `project`, and `owner` on datasets and samples, `measurement`, `session`, `data_format`, `instrument`, and `size` on datasets, `sample_type` on samples, `activity`, `lead`, and `role` on projects, and `activity`, `location`, `owner`, and `status` on instruments (`DATASET_SORTS`, `SAMPLE_SORTS`, `PROJECT_SORTS`, `INSTRUMENT_SORTS`).
+
 ## 4.1.0
 
 New features need Crucible API 4.3.0; searches shorter than 3 characters need 4.3.1.

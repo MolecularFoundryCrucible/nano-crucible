@@ -5,6 +5,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from crucible.resources.datasets import DatasetOperations
+from crucible.resources.instruments import InstrumentOperations
+from crucible.resources.projects import ProjectOperations
 from crucible.resources.samples import SampleOperations
 
 
@@ -140,3 +142,31 @@ def test_facets_normalize_time_bounds():
 
     params = request.call_args.kwargs['params']
     assert params['creation_time_gte'] == '2026-01-02T00:00:00+00:00'
+
+
+@pytest.mark.parametrize('cls,field', [
+    (DatasetOperations, 'owner'), (SampleOperations, 'owner'),
+    (InstrumentOperations, 'location'), (ProjectOperations, 'lead'),
+])
+def test_facet_query_is_sent(cls, field):
+    resource, request = make(cls)
+
+    resource.facets(field, facet_query='smith')
+
+    assert request.call_args.kwargs['params']['facet_query'] == 'smith'
+
+
+@pytest.mark.parametrize('cls,route,field,filters,sent', [
+    (InstrumentOperations, '/instruments/facets', 'location',
+     {'status': ['active', 'maintenance'], 'manufacturer': ['FEI'], 'manufacturer_is_null': True},
+     {'status': ['active', 'maintenance'], 'manufacturer': ['FEI'], 'manufacturer_is_null': True}),
+    (ProjectOperations, '/projects/facets', 'role',
+     {'lead_ref': 'alice', 'role': 'owner', 'role_is_null': True},
+     {'lead_ref': ['alice'], 'role': ['owner'], 'role_is_null': True}),
+])
+def test_instrument_and_project_facets_send_list_filters(cls, route, field, filters, sent):
+    resource, request = make(cls)
+
+    resource.facets(field, **filters)
+
+    request.assert_called_once_with('get', route, params={**sent, 'field': field, 'limit': 100})

@@ -13,7 +13,8 @@ import threading
 from requests.adapters import HTTPAdapter
 from urllib.parse import urlparse
 from urllib3.util.retry import Retry
-from typing import TYPE_CHECKING, Any, Callable, Dict, Optional, cast
+from contextlib import contextmanager
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, Optional, cast
 from .constants import DEFAULT_PRIVILEGE_MODE, PRIVILEGE_MODES
 from .utils.deprecation import _removed, _removed_parameter
 from .utils.identifiers import is_mfid, require_canonical_identifier
@@ -83,6 +84,7 @@ class CrucibleClient:
         self._credential = _resolve_credential(_config, self.api_url, api_key)
         self.api_key = self._credential.key if self._credential.kind == 'api_key' else None
         self._step_up_credential = None
+        self._request_context = threading.local()
 
         api_path = urlparse(self.api_url).path.rstrip('/')
         legacy_version = next(
@@ -319,6 +321,31 @@ class CrucibleClient:
         from .auth.session import StaticBearer
         return StaticBearer(current.bearer())
 
+    @contextmanager
+    def request_id(self, value: str) -> Iterator[None]:
+        """Send X-Request-ID with every request this thread makes inside the block.
+
+        The API echoes an ID of 1-128 letters, digits, periods, underscores,
+        colons or hyphens, and generates a UUID for anything else.
+
+        Example:
+            >>> with client.request_id('ingest-42'):
+            ...     client.datasets.list(limit=1)
+            >>> client.last_request_id
+            'ingest-42'
+        """
+        previous = getattr(self._request_context, 'request_id', None)
+        self._request_context.request_id = value
+        try:
+            yield
+        finally:
+            self._request_context.request_id = previous
+
+    @property
+    def last_request_id(self) -> Optional[str]:
+        """The X-Request-ID of the last API response this thread received."""
+        return getattr(self._request_context, 'last_request_id', None)
+
     def _request(self, method: str, endpoint: str,
                  privilege_mode: Optional[str] = None,
                  retry: bool = True, log_body: bool = True,
@@ -366,6 +393,9 @@ class CrucibleClient:
             headers = dict(kwargs.pop('headers', None) or {})
             headers.setdefault('Crucible-Privilege-Mode', mode)
             kwargs['headers'] = headers
+        request_id = getattr(self._request_context, 'request_id', None)
+        if request_id is not None:
+            kwargs['headers'] = {**(kwargs.get('headers') or {}), 'X-Request-ID': request_id}
         headers_sent = kwargs.get('headers') or {}
         repeatable = (method.upper() in _REPEATABLE_METHODS
                       or any(name.lower() == 'idempotency-key' for name in headers_sent))
@@ -382,6 +412,7 @@ class CrucibleClient:
         if log_body:
             logger.debug(f"Response: {response.text}")
         _warn_if_deprecated(method, endpoint, response)
+        self._request_context.last_request_id = response.headers.get('X-Request-ID')
         if not response.ok:
             from .errors import CrucibleAPIError
             raise CrucibleAPIError.from_response(response)

@@ -20,7 +20,8 @@ from ..errors import RemovedError
 from ..utils.deprecation import removed_message
 from .capabilities import (
     AccessControlMixin, InstrumentAssignmentMixin, OwnershipMixin, ProjectAssignmentMixin)
-from ..constants import DATASET_AFFILIATIONS, DATASET_FACET_FIELDS, DEFAULT_LIMIT, VISIBILITIES
+from ..constants import (
+    DATASET_AFFILIATIONS, DATASET_FACET_FIELDS, DATASET_SORTS, DEFAULT_LIMIT, VISIBILITIES)
 from ..utils.deprecation import _deprecated, _removed, _removed_parameter
 from ..utils.identifiers import is_mfid, require_canonical_identifier
 from ..models import AssociatedFile, Dataset
@@ -44,7 +45,7 @@ DATASET_LIST_PARAMS = frozenset({
     'modification_time_lte', 'offset', 'owner_is_null', 'owner_ref',
     'project_id', 'project_mfid', 'project_mfid_is_null',
     'project_scope', 'public', 'sample_mfid', 'session_name',
-    'session_name_is_null', 'size', 'sort', 'timestamp', 'mfid',
+    'session_name_is_null', 'size_gte', 'size_lte', 'sort', 'timestamp', 'mfid',
     'visibility',
 })
 
@@ -57,9 +58,15 @@ DATASET_FACET_PARAMS = frozenset({
     'measurement_is_null', 'modification_time_gte',
     'modification_time_lte', 'owner_is_null', 'owner_ref', 'project_id',
     'project_mfid', 'project_mfid_is_null', 'project_scope',
-    'sample_mfid', 'session_name', 'session_name_is_null', 'sort',
-    'visibility',
+    'sample_mfid', 'session_name', 'session_name_is_null', 'size_gte',
+    'size_lte', 'sort', 'visibility',
 })
+
+
+def _reject_size_filter(params: Dict) -> None:
+    if 'size' in params:
+        raise RemovedError(removed_message(
+            "The exact 'size' dataset filter", "pass size_gte and size_lte instead."))
 
 
 def _filename_conflict(error) -> Optional[str]:
@@ -141,7 +148,7 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
              limit: int = DEFAULT_LIMIT, offset: int = 0,
              accessible_to_user: Optional[Union[str, Sequence[str]]] = None,
              accessible_to_project: Optional[Union[str, Sequence[str]]] = None,
-             instrument_mfid: Optional[str] = None,
+             instrument_mfid: Optional[Union[str, Sequence[str]]] = None,
              instrument_id: Optional[str] = None,
              project_id: Optional[str] = None,
              project_mfid: Optional[str] = None,
@@ -178,14 +185,14 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
                                 must include every result
             accessible_to_project: Project reference or references whose direct access
                                    must include every result
-            instrument_mfid: Canonical instrument MFID assigned to every result
+            instrument_mfid: Canonical instrument MFID or MFIDs (any matches)
             instrument_id: Instrument slug (any casing), resolved to its MFID.
                 May accompany a matching instrument_mfid.
             project_id: Project slug used to scope results by project relationship
             project_mfid: Canonical project MFID used to scope results by project relationship
             project_scope: Project relationship to include: assigned, shared, or all.
                            Requires project_id or project_mfid and defaults to assigned.
-            sort: Explicit ordering, one of crucible.constants.RESOURCE_SORTS.
+            sort: Explicit ordering, one of crucible.constants.DATASET_SORTS.
                   Omit to keep the legacy unique_id descending order.
             direction: Sort direction, asc or desc. Requires sort.
             visibility: Restrict results by public visibility: all, public, or private.
@@ -203,14 +210,17 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
             modification_time_lte: Inclusive upper modification-time bound,
                 same types.
             **kwargs (Any): Query parameters for filtering. Supported fields include:
-                keyword, public, dataset_name, owner_ref (up to 10 owners), owner_is_null, timestamp, size,
-                data_format, data_type, measurement, and session_name. Filters expect exact matches (case sensitive) except for
-                keywords, which are case insensitive and match substrings.
+                keyword, public, dataset_name, owner_ref (up to 10 owners), owner_is_null, timestamp,
+                size_gte and size_lte (inclusive total file size in bytes), data_format, data_type, measurement, and session_name. Filters expect exact matches (case sensitive) except for
+                keywords, which are case insensitive and match substrings. measurement,
+                data_format, and session_name take a list (up to 50, any matches), and
+                a field's *_is_null=True combines with its values as OR.
 
         Returns:
             List[Dict]: Dataset objects matching filter criteria
         """
         params = {k: v for k, v in kwargs.items() if v is not None}
+        _reject_size_filter(params)
         self._apply_mfid_filter(params, mfid)
         if 'instrument_name' in params:
             raise RemovedError(removed_message(
@@ -220,7 +230,7 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
         params.update(selectors)
         params.update(self._project_scope_params(
             project_id, project_mfid, project_scope))
-        params.update(self._ordering_params(sort, direction))
+        params.update(self._ordering_params(sort, direction, sorts=DATASET_SORTS))
         params.update(self._affiliation_params(affiliation, DATASET_AFFILIATIONS))
         params.update(self._choice_params(
             visibility=(visibility, VISIBILITIES)))
@@ -254,7 +264,8 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
 
     def facets(self, field: str, limit: int = 100,
                sort: Optional[str] = None, direction: Optional[str] = None,
-               cursor: Optional[str] = None, **filters) -> Dict:
+               cursor: Optional[str] = None,
+               facet_query: Optional[str] = None, **filters) -> Dict:
         """Group datasets into value buckets with counts, without fetching records.
 
         Args:
@@ -265,6 +276,9 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
                   (default: value).
             direction: Bucket ordering direction, asc or desc (default: asc).
             cursor: Continuation cursor from a previous response's next_cursor.
+            facet_query: Case-insensitive search within the buckets' values,
+                labels, and related identifiers; every word must match. Counts
+                are unchanged and the null bucket is left out.
             **filters (Any): Any dataset list filter, restricting which datasets
                        contribute to the counts, including instrument_id.
 
@@ -274,16 +288,19 @@ class DatasetOperations(ProjectAssignmentMixin, InstrumentAssignmentMixin, Owner
                   and next_cursor.
         """
         filters = {k: v for k, v in filters.items() if v is not None}
+        _reject_size_filter(filters)
         self._resolve_instrument_filter(filters)
         return self._facets('/datasets/facets', field, DATASET_FACET_FIELDS,
                             DATASET_FACET_PARAMS, limit=limit, sort=sort,
-                            direction=direction, cursor=cursor, filters=filters)
+                            direction=direction, cursor=cursor, filters=filters,
+                            facet_query=facet_query)
 
     def count(self, project_id: Optional[str] = None,
               project_mfid: Optional[str] = None,
               project_scope: Optional[str] = None, **kwargs) -> int:
         """Return the total number of datasets matching the given filters without fetching items."""
         params = {k: v for k, v in kwargs.items() if v is not None}
+        _reject_size_filter(params)
         self._apply_mfid_filter(params, params.pop('mfid', None))
         params.update(self._project_scope_params(
             project_id, project_mfid, project_scope))

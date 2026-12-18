@@ -965,9 +965,9 @@ Examples:
     parser.add_argument('--role', action='append', choices=PROJECT_ACCESS_ROLES, default=None,
                         help="Only projects where the user holds this role (repeatable)")
     parser.add_argument('--sort', choices=PROJECT_SORTS, default=None,
-                        help='Sort by project_id, title, created, or updated (default: project ID)')
+                        help=f"Sort by {', '.join(PROJECT_SORTS)} (default: project ID)")
     parser.add_argument('--direction', choices=SORT_DIRECTIONS, default=None,
-                        help='Sort direction (dates default desc, everything else asc); requires --sort')
+                        help='Sort direction (created, updated, activity and role default desc, everything else asc); requires --sort')
     parser.add_argument('--json', action='store_true', default=False,
                         help='Output as JSON array')
     parser.set_defaults(func=_execute_list_projects)

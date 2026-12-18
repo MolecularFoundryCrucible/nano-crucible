@@ -14,13 +14,15 @@ PROJECT_MEMBER_ROLES = ('viewer', 'contributor', 'editor', 'admin')
 PROJECT_ACCESS_ROLES = ('viewer', 'contributor', 'editor', 'admin', 'owner')  # member_role filter; grants cannot assign owner
 PROJECT_SCOPES = ('assigned', 'shared', 'all')
 
-# Ordering and scoping options accepted by the dataset and sample collections.
-RESOURCE_SORTS = ('created', 'updated', 'name')
+# Ordering options. RESOURCE_SORTS are those datasets and samples share.
+RESOURCE_SORTS = ('created', 'updated', 'name', 'unique_id', 'project', 'owner')
+DATASET_SORTS = ('created', 'updated', 'name', 'unique_id', 'measurement', 'session',
+                 'data_format', 'project', 'instrument', 'owner', 'size')
+SAMPLE_SORTS = ('created', 'updated', 'name', 'unique_id', 'sample_type', 'project', 'owner')
 SORT_DIRECTIONS = ('asc', 'desc')
-
-# Ordering options accepted by the project and instrument collections.
-PROJECT_SORTS = ('project_id', 'title', 'created', 'updated')
-INSTRUMENT_SORTS = ('instrument_id', 'name', 'created', 'updated')
+PROJECT_SORTS = ('project_id', 'title', 'created', 'updated', 'activity', 'lead', 'role')
+INSTRUMENT_SORTS = ('instrument_id', 'name', 'created', 'updated', 'activity', 'location',
+                    'owner', 'status')
 VISIBILITIES = ('all', 'public', 'private')
 AFFILIATIONS = ('owner',)
 DATASET_AFFILIATIONS = ('owner', 'member', 'instrument')
@@ -32,6 +34,8 @@ INSTRUMENT_STATUSES = ('active', 'maintenance', 'decommissioned')
 DATASET_FACET_FIELDS = ('session', 'measurement', 'data_format', 'owner',
                         'instrument', 'project')
 SAMPLE_FACET_FIELDS = ('sample_type', 'owner', 'project')
+INSTRUMENT_FACET_FIELDS = ('instrument_type', 'location', 'manufacturer', 'owner', 'status')
+PROJECT_FACET_FIELDS = ('lead', 'role')
 FACET_SORTS = ('value', 'label', 'count')
 
 # Deletion workflow scoping and ordering.

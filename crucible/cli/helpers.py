@@ -679,23 +679,23 @@ def print_more_hint(records, limit, args=None, hint=None, allow_all=True) -> Non
         print(f"  {term.dim(chr(8230) + ' ' + message)}")
 
 
-def add_listing_filters(parser) -> None:
+def add_listing_filters(parser, sorts) -> None:
     """Add the list-only ordering options."""
-    from ..constants import RESOURCE_SORTS, SORT_DIRECTIONS
+    from ..constants import SORT_DIRECTIONS
 
     parser.add_argument(
         '--sort',
-        choices=RESOURCE_SORTS,
+        choices=sorts,
         default=None,
         metavar='FIELD',
-        help=f"Order results by {', '.join(RESOURCE_SORTS)} (default: created, newest first)"
+        help=f"Order results by {', '.join(sorts)} (default: created, newest first)"
     )
     parser.add_argument(
         '--direction',
         choices=SORT_DIRECTIONS,
         default=None,
         metavar='DIR',
-        help=f"Sort direction ({', '.join(SORT_DIRECTIONS)}, default: desc for created and updated, asc for name). Requires --sort."
+        help=f"Sort direction ({', '.join(SORT_DIRECTIONS)}, default: desc). Requires --sort."
     )
 
 

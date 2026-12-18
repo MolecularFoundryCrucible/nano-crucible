@@ -67,6 +67,19 @@ def test_requests_identify_the_client(client):
         assert prepared.headers['User-Agent'].startswith('nano-crucible/')
 
 
+def test_request_id_is_sent_inside_the_block_and_read_back(client):
+    client._session.request.return_value = response(headers={'X-Request-ID': 'job-1'})
+
+    with client.request_id('job-1'):
+        client._request('get', '/datasets')
+    client._request('get', '/datasets')
+
+    first, second = client._session.request.call_args_list
+    assert first.kwargs['headers']['X-Request-ID'] == 'job-1'
+    assert 'X-Request-ID' not in (second.kwargs.get('headers') or {})
+    assert client.last_request_id == 'job-1'
+
+
 def test_api_errors_carry_status_code_detail_and_request_id(client):
     client._session.request.return_value = response(
         403, b'{"detail": {"code": "hub_session_required", "message": "needs a session"}}',

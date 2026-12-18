@@ -12,7 +12,7 @@ from typing import Any, Optional, List, Dict, Sequence, Union
 from ..models import Sample
 from .base import BaseResource, ListResult
 from .capabilities import AccessControlMixin, OwnershipMixin, ProjectAssignmentMixin
-from ..constants import DEFAULT_LIMIT, SAMPLE_FACET_FIELDS, VISIBILITIES
+from ..constants import DEFAULT_LIMIT, SAMPLE_FACET_FIELDS, SAMPLE_SORTS, VISIBILITIES
 from ..utils.deprecation import _deprecated, _removed, _removed_parameter
 from ..utils.identifiers import is_mfid, require_canonical_identifier
 
@@ -164,7 +164,7 @@ class SampleOperations(ProjectAssignmentMixin, OwnershipMixin, AccessControlMixi
             project_mfid: Canonical project MFID used to scope results by project relationship
             project_scope: Project relationship to include: assigned, shared, or all.
                            Requires project_id or project_mfid and defaults to assigned.
-            sort: Explicit ordering, one of crucible.constants.RESOURCE_SORTS.
+            sort: Explicit ordering, one of crucible.constants.SAMPLE_SORTS.
                   Omit to keep the legacy unique_id descending order.
             direction: Sort direction, asc or desc. Requires sort.
             visibility: Restrict results by public visibility: all, public, or private.
@@ -198,7 +198,7 @@ class SampleOperations(ProjectAssignmentMixin, OwnershipMixin, AccessControlMixi
         self._apply_mfid_filter(params, mfid)
         if 'mfid' in params:
             collection_params['mfid'] = params.pop('mfid')
-        collection_params.update(self._ordering_params(sort, direction))
+        collection_params.update(self._ordering_params(sort, direction, sorts=SAMPLE_SORTS))
         from ..constants import SAMPLE_AFFILIATIONS
         collection_params.update(self._affiliation_params(affiliation, SAMPLE_AFFILIATIONS))
         collection_params.update(self._choice_params(
@@ -241,7 +241,8 @@ class SampleOperations(ProjectAssignmentMixin, OwnershipMixin, AccessControlMixi
 
     def facets(self, field: str, limit: int = 100,
                sort: Optional[str] = None, direction: Optional[str] = None,
-               cursor: Optional[str] = None, **filters) -> Dict:
+               cursor: Optional[str] = None,
+               facet_query: Optional[str] = None, **filters) -> Dict:
         """Group samples into value buckets with counts, without fetching records.
 
         Args:
@@ -252,6 +253,9 @@ class SampleOperations(ProjectAssignmentMixin, OwnershipMixin, AccessControlMixi
                   (default: value).
             direction: Bucket ordering direction, asc or desc (default: asc).
             cursor: Continuation cursor from a previous response's next_cursor.
+            facet_query: Case-insensitive search within the buckets' values,
+                labels, and related identifiers; every word must match. Counts
+                are unchanged and the null bucket is left out.
             **filters (Any): Any sample list filter, restricting which samples
                        contribute to the counts.
 
@@ -262,7 +266,8 @@ class SampleOperations(ProjectAssignmentMixin, OwnershipMixin, AccessControlMixi
         """
         return self._facets('/samples/facets', field, SAMPLE_FACET_FIELDS,
                             SAMPLE_FACET_PARAMS, limit=limit, sort=sort,
-                            direction=direction, cursor=cursor, filters=filters)
+                            direction=direction, cursor=cursor, filters=filters,
+                            facet_query=facet_query)
 
     def count(self, project_id: Optional[str] = None,
               project_mfid: Optional[str] = None,
